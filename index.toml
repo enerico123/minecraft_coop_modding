@@ -6,7 +6,7 @@ hash = "1015e49a31a8a9c293379ae7325cd73d29a4d4eef6afaca57cb38dbd776cc06e"
 
 [[files]]
 file = "kubejs/server_scripts/bienvenue.js"
-hash = "4a341f5ffad9b6652d429f4c7a8267b5468657f9471275c2c7d0d5488bf3ea6c"
+hash = "ae70c259a949b5d661d68a745926f5306f89176532fd6128e7e3db6bef23457f"
 
 [[files]]
 file = "mods/better-advanced-tooltips.pw.toml"

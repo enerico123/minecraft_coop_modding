@@ -1,0 +1,58 @@
+name: Déployer sur le serveur
+
+on:
+  push:
+    branches: [main]
+
+# Évite que deux déploiements tournent en même temps
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Vérifier que packwiz refresh a été fait
+        run: |
+          go install github.com/packwiz/packwiz@latest
+          ~/go/bin/packwiz refresh
+          if ! git diff --exit-code -- index.toml pack.toml; then
+            echo "::error::Quelqu'un a oublié 'packwiz refresh' avant son commit !"
+            exit 1
+          fi
+
+      - name: Choisir entre reload et restart
+        id: mode
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "mode=restart" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}")
+          echo "Fichiers modifiés :"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(mods/|kubejs/startup_scripts/|kubejs/assets/|config/)'; then
+            echo "mode=restart" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=reload" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Déployer sur le serveur
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: /home/ubuntu/minecraft/deploy.sh ${{ github.sha }} ${{ steps.mode.outputs.mode }}
