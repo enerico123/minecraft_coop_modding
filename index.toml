@@ -5,6 +5,10 @@ file = "README.md"
 hash = "1015e49a31a8a9c293379ae7325cd73d29a4d4eef6afaca57cb38dbd776cc06e"
 
 [[files]]
+file = "kubejs/server_scripts/bienvenue.js"
+hash = "4a341f5ffad9b6652d429f4c7a8267b5468657f9471275c2c7d0d5488bf3ea6c"
+
+[[files]]
 file = "mods/better-advanced-tooltips.pw.toml"
 hash = "03084ff4f74cedc1b8ac6c85a98842f75956fb4fa811d285d8ca7caa8d54da5d"
 metafile = true
