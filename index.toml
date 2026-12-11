@@ -1,10 +1,6 @@
 hash-format = "sha256"
 
 [[files]]
-file = "README.md"
-hash = "1015e49a31a8a9c293379ae7325cd73d29a4d4eef6afaca57cb38dbd776cc06e"
-
-[[files]]
 file = "kubejs/server_scripts/bienvenue.js"
 hash = "ae70c259a949b5d661d68a745926f5306f89176532fd6128e7e3db6bef23457f"
 

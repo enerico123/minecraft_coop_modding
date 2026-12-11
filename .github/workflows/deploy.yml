@@ -1,22 +1,19 @@
-name: Déployer sur le serveur
+name: Vérifier et déployer
 
 on:
   push:
     branches: [main]
-
-# Évite que deux déploiements tournent en même temps
-concurrency:
-  group: deploy
-  cancel-in-progress: false
+  pull_request:
+    branches: [main]
 
 jobs:
-  deploy:
+  # 1) Tourne sur chaque Pull Request ET sur chaque push vers main
+  verifier:
+    name: Vérifier packwiz refresh
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le repo
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Installer Go
         uses: actions/setup-go@v5
@@ -28,9 +25,25 @@ jobs:
           go install github.com/packwiz/packwiz@latest
           ~/go/bin/packwiz refresh
           if ! git diff --exit-code -- index.toml pack.toml; then
-            echo "::error::Quelqu'un a oublié 'packwiz refresh' avant son commit !"
+            echo "::error::packwiz refresh a été oublié ! Lance 'packwiz refresh', puis commit et push à nouveau."
             exit 1
           fi
+
+  # 2) Tourne UNIQUEMENT sur un push vers main, et seulement si la vérification est OK
+  deployer:
+    name: Déployer sur le serveur
+    needs: verifier
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # Évite que deux déploiements tournent en même temps
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Récupérer le repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Choisir entre reload et restart
         id: mode
