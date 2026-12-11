@@ -1,7 +1,7 @@
 hash-format = "sha256"
 
 [[files]]
-file = "kubejs/server_scripts/bienvenue.js"
+file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
 hash = "ae70c259a949b5d661d68a745926f5306f89176532fd6128e7e3db6bef23457f"
 
 [[files]]

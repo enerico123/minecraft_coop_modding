@@ -68,4 +68,5 @@ jobs:
           host: ${{ secrets.SERVER_HOST }}
           username: ubuntu
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          command_timeout: 15m
           script: /home/ubuntu/minecraft/deploy.sh ${{ github.sha }} ${{ steps.mode.outputs.mode }}
