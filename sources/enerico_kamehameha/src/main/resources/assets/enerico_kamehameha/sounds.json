@@ -1,0 +1,6 @@
+{
+  "kamehameha": {
+    "subtitle": "subtitles.enerico_kamehameha.kamehameha",
+    "sounds": [ { "name": "enerico_kamehameha:kamehameha", "stream": true, "attenuation_distance": 96 } ]
+  }
+}
