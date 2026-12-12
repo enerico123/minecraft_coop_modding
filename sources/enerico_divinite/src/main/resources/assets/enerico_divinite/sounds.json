@@ -1,0 +1,10 @@
+{
+  "parole": {
+    "subtitle": "subtitles.enerico_divinite.parole",
+    "sounds": [ { "name": "enerico_divinite:parole", "stream": true, "attenuation_distance": 48 } ]
+  },
+  "cri": {
+    "subtitle": "subtitles.enerico_divinite.cri",
+    "sounds": [ { "name": "enerico_divinite:cri", "attenuation_distance": 160 } ]
+  }
+}
