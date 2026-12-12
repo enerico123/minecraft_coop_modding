@@ -1,6 +1,22 @@
 hash-format = "sha256"
 
 [[files]]
+file = "kubejs/assets/enerico_enclume/lang/en_us.json"
+hash = "17015b6a6747bdd6704cd8549e6a1c207900e3e6f6dd11bba178a2b6c92f4f9f"
+
+[[files]]
+file = "kubejs/assets/enerico_enclume/lang/fr_fr.json"
+hash = "8256ca42bb4c379a3249183da173bf6d070436d3b308d4e8aefd25644d961184"
+
+[[files]]
+file = "kubejs/assets/enerico_enclume/sounds.json"
+hash = "24486526b90808b7ad2bb53c9ce8a2a5dc6c1ca823b095af769afd3bf402d1fc"
+
+[[files]]
+file = "kubejs/assets/enerico_enclume/sounds/pose.ogg"
+hash = "bd2e71d174c7bb899bf0e8097414513d6079ca3e92084a189fa9b8f2d6ea59ea"
+
+[[files]]
 file = "kubejs/assets/enerico_pierre/lang/en_us.json"
 hash = "4ee6945221c0ab4eaeaf060e6faa1bcd764a0f9d28e7dacbe4664fa9180795ff"
 
@@ -15,6 +31,10 @@ hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
 [[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
 hash = "d960a73d880247e0695470c67ba0c9639605384914e1831851516de1293ba6cc"
+
+[[files]]
+file = "kubejs/server_scripts/enerico_enclume/enclume_son.js"
+hash = "f9a45adbbc87540bdaf6e9c00443d4095084dd940fd90572ffac8004597ce323"
 
 [[files]]
 file = "kubejs/server_scripts/enerico_pierre/recettes.js"

@@ -1,0 +1,8 @@
+{
+  "pose": {
+    "subtitle": "subtitles.enerico_enclume.pose",
+    "sounds": [
+      { "name": "enerico_enclume:pose" }
+    ]
+  }
+}
