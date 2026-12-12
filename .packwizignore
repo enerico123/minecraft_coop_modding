@@ -6,3 +6,8 @@ kubejs/exported/
 kubejs/*_scripts/*.js
 sources/
 .vscode/
+installer/
+# ProbeJS (autocompletion, instance de test)
+kubejs/*_scripts/jsconfig.json
+kubejs/package.json
+.probe
