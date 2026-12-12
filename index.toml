@@ -29,6 +29,10 @@ file = "kubejs/assets/enerico_pierre/textures/item/pierre_test.png"
 hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
 
 [[files]]
+file = "kubejs/server_scripts/couscous_terreau/couscous_terreau.js"
+hash = "b523b39f14def624c3ee8d9548f2171bbb6e861eeedc50977f389bd99c272db7"
+
+[[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
 hash = "d960a73d880247e0695470c67ba0c9639605384914e1831851516de1293ba6cc"
 
@@ -39,10 +43,6 @@ hash = "f9a45adbbc87540bdaf6e9c00443d4095084dd940fd90572ffac8004597ce323"
 [[files]]
 file = "kubejs/server_scripts/enerico_pierre/recettes.js"
 hash = "a91270d3f42d1cb92004e3903bea44f168356d8d8334e4fbc1af61dd930e5600"
-
-[[files]]
-file = "kubejs/server_scripts/terreau/terreau.js"
-hash = "b523b39f14def624c3ee8d9548f2171bbb6e861eeedc50977f389bd99c272db7"
 
 [[files]]
 file = "kubejs/startup_scripts/enerico_pierre/items.js"
