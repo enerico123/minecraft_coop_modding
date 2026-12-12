@@ -1,0 +1,15 @@
+{
+  "enerico_relance.now": "Relancer maintenant",
+  "enerico_relance.cancel": "Annuler",
+  "enerico_relance.restart_game": "Relancer le jeu",
+  "enerico_relance.countdown": "Le serveur redémarre ! Relance automatique dans %s s…",
+  "enerico_relance.cancelled": "Relance automatique annulée.",
+  "enerico_relance.problem.failed": "La relance a échoué : relance le jeu depuis Prism.",
+  "enerico_relance.problem.system": "Relance automatique disponible sous Windows seulement.",
+  "enerico_relance.problem.not_prism": "Jeu lancé hors de Prism : relance-le toi-même.",
+  "enerico_relance.problem.prism_missing": "Prism introuvable : indique son chemin dans config/enerico_relance-client.toml.",
+  "enerico_relance.retry_now": "Réessayer maintenant",
+  "enerico_relance.retrying": "Le serveur redémarre… nouvelle tentative dans %s s",
+  "enerico_relance.retry_cancelled": "Nouvelles tentatives annulées.",
+  "enerico_relance.gave_up": "Le serveur ne répond toujours pas. Réessaie un peu plus tard."
+}
