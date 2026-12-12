@@ -70,6 +70,10 @@ file = "mods/enerico_ko-0.1.0.jar"
 hash = "f4149b2c8e4e8724c5cd77bd13a2148ac9b508a41e419dacb986eae28fecf003"
 
 [[files]]
+file = "mods/enerico_relance-0.1.0.jar"
+hash = "79e10f72f8b830aca65fd2d19370140bbb6adf2b8d23f213113e1cfb78f460c6"
+
+[[files]]
 file = "mods/kubejs.pw.toml"
 hash = "be9f3f981dd69822b4a3e5ab6fd677ec69a4e01dcf66c62e239b6ef65f31f0fd"
 metafile = true

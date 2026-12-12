@@ -1,0 +1,15 @@
+{
+  "enerico_relance.now": "Restart now",
+  "enerico_relance.cancel": "Cancel",
+  "enerico_relance.restart_game": "Restart the game",
+  "enerico_relance.countdown": "The server is restarting! Restarting in %s s…",
+  "enerico_relance.cancelled": "Automatic restart cancelled.",
+  "enerico_relance.problem.failed": "Restart failed: launch the game from Prism.",
+  "enerico_relance.problem.system": "Automatic restart is only available on Windows.",
+  "enerico_relance.problem.not_prism": "Game not started by Prism: restart it yourself.",
+  "enerico_relance.problem.prism_missing": "Prism not found: set its path in config/enerico_relance-client.toml.",
+  "enerico_relance.retry_now": "Retry now",
+  "enerico_relance.retrying": "The server is restarting… retrying in %s s",
+  "enerico_relance.retry_cancelled": "Automatic retries cancelled.",
+  "enerico_relance.gave_up": "The server still isn't answering. Try again later."
+}
