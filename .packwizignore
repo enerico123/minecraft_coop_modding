@@ -11,3 +11,4 @@ installer/
 kubejs/*_scripts/jsconfig.json
 kubejs/package.json
 .probe
+CLAUDE.md
