@@ -54,6 +54,10 @@ hash = "03084ff4f74cedc1b8ac6c85a98842f75956fb4fa811d285d8ca7caa8d54da5d"
 metafile = true
 
 [[files]]
+file = "mods/enerico_ko-0.1.0.jar"
+hash = "f4149b2c8e4e8724c5cd77bd13a2148ac9b508a41e419dacb986eae28fecf003"
+
+[[files]]
 file = "mods/kubejs.pw.toml"
 hash = "be9f3f981dd69822b4a3e5ab6fd677ec69a4e01dcf66c62e239b6ef65f31f0fd"
 metafile = true
