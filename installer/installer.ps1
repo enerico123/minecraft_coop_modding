@@ -32,6 +32,8 @@ $Config = @{
     GitReleaseApi    = 'https://api.github.com/repos/git-for-windows/git/releases/latest'
     JdkApi           = 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows'
     GoApi            = 'https://go.dev/dl/?mode=json'
+    ProbeJsUrl       = 'https://cdn.modrinth.com/data/JJNYRb4B/versions/xC9KUA7R/ProbeJS-8.0.3.jar'
+    ProbeJsSha512    = '342be675356044e7328841eb13116e66e476a6176dea8c634d3ca096b98cf818b314d190e42f2be859c9c9d2c53087fd471b0052e50872c3fc3f5090c813f5f3'
     VSCodeUrl        = 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'
     Dev              = $false
     RepoPath         = $RepoPath
@@ -53,7 +55,8 @@ $StepNames = @(
     'Serveur dans la liste multijoueur'
 )
 $DevStepNames = @('Git', 'Java 21 (JDK)', 'Go', 'packwiz', 'VS Code', 'Identité Git', 'Récupération du projet', 'Ta branche',
-    'Instance de test « Cop-Mod - TEST »', 'Extensions VS Code', 'Première compilation (long)', 'Raccourci sur le Bureau')
+    'Instance de test « Cop-Mod - TEST »', 'Extensions VS Code', 'Première compilation (long)', 'Raccourci sur le Bureau',
+    'Autocomplétion KubeJS (ProbeJS)')
 
 # Renvoie un message d'erreur, ou rien si le formulaire du mode Développeur est correct.
 function Test-DevForm([string]$Path, [string]$User, [string]$Email, [string]$Mod) {
@@ -710,6 +713,35 @@ $Worker = {
         Set-Step 14 'ok' "$($wanted.Count) mods, kubejs relié au projet"
     }
 
+    # Autocomplétion KubeJS : seulement dans l'instance de test, jamais dans le pack.
+    function Install-ProbeJs([string]$InstancesDir) {
+        $script:current = 18; Set-Step 18 'run'
+        $repo = $Config.RepoPath
+        # ProbeJS écrit des fichiers dans kubejs/ : le projet doit les ignorer, sinon ils seraient distribués.
+        $ignore = Join-Path $repo '.packwizignore'
+        if (-not (Test-Path -LiteralPath $ignore) -or -not (Select-String -LiteralPath $ignore -SimpleMatch 'kubejs/package.json' -Quiet)) {
+            Write-Log 'ProbeJS non installé : le projet ne sait pas encore ignorer ses fichiers. Relance l''installeur après la prochaine mise à jour du projet.'
+            Set-Step 18 'warn' 'pas encore disponible dans ce projet'
+            return
+        }
+        $minecraft = Get-MinecraftDir (Join-Path $InstancesDir "$($Config.InstanceName) - TEST")
+        $mods = Join-Path $minecraft 'mods'
+        if (-not (Get-ChildItem -LiteralPath $mods -Filter 'ProbeJS*.jar' -ErrorAction SilentlyContinue)) {
+            $jar = Join-Path $mods 'ProbeJS-8.0.3.jar'
+            Get-Download $Config.ProbeJsUrl $jar
+            if ((Get-FileHash -LiteralPath $jar -Algorithm SHA512).Hash -ne $Config.ProbeJsSha512) {
+                Remove-Item -LiteralPath $jar
+                throw 'ProbeJS : fichier téléchargé corrompu. Relance l''installeur.'
+            }
+        }
+        # VS Code cherche les définitions dans <projet>\.probe ; le jeu les génère dans l'instance TEST.
+        $generated = Join-Path $minecraft '.probe'
+        New-Item -ItemType Directory -Force -Path $generated | Out-Null
+        $link = Join-Path $repo '.probe'
+        if (-not (Test-Path -LiteralPath $link)) { New-Item -ItemType Junction -Path $link -Target $generated | Out-Null }
+        Set-Step 18 'ok' 'actif après un premier monde dans l''instance TEST'
+    }
+
     function Install-Extensions {
         $script:current = 15; Set-Step 15 'run'
         if ($Config.NoSideEffects) { Set-Step 15 'ok' 'ignoré (test)'; return }
@@ -843,6 +875,7 @@ $Worker = {
             Install-Extensions
             Invoke-GradleWarmup
             New-ProjectShortcut
+            Install-ProbeJs (Get-InstancesDir $dataDir)
             Open-Project
         }
 
@@ -884,7 +917,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 [xml]$Xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Coop Modding — Installeur" Width="720" Height="660" ResizeMode="CanMinimize"
+        Title="Cop-Mod — Installeur" Width="720" Height="660" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#14161B" Foreground="#E8EAF0"
         FontFamily="Segoe UI" FontSize="14">
   <Window.Resources>
@@ -903,7 +936,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Box" Property="BorderBrush" Value="#5B8CFF"/>
+                <Setter TargetName="Box" Property="BorderBrush" Value="#F59E0B"/>
                 <Setter TargetName="Box" Property="Opacity" Value="0.9"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
@@ -924,12 +957,13 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
   </Window.Resources>
   <Grid Margin="32">
     <StackPanel x:Name="PageHome">
-      <TextBlock Text="Coop Modding" FontSize="34" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,28,0,4"/>
-      <TextBlock Text="La survie moddée entre potes. Que veux-tu faire ?" Foreground="#9AA1B2" HorizontalAlignment="Center" Margin="0,0,0,40"/>
-      <Button x:Name="ButtonPlay" Height="130" Margin="0,0,0,18" Background="#1F3A8A" BorderBrush="#3457C4">
+      <Ellipse x:Name="HomeImage" Width="88" Height="88" Stroke="#F59E0B" StrokeThickness="3" Margin="0,8,0,0"/>
+      <TextBlock Text="Cop-Mod" FontSize="34" FontWeight="SemiBold" Foreground="#F59E0B" HorizontalAlignment="Center" Margin="0,10,0,2"/>
+      <TextBlock Text="La survie moddée entre potes. Que veux-tu faire ?" Foreground="#9AA1B2" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+      <Button x:Name="ButtonPlay" Height="130" Margin="0,0,0,18" Background="#3A2A0C" BorderBrush="#F59E0B">
         <StackPanel>
           <TextBlock Text="🎮  Jouer" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-          <TextBlock Text="Installe tout pour rejoindre le serveur" Foreground="#C7D2FE" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+          <TextBlock Text="Installe tout pour rejoindre le serveur" Foreground="#FCD9A0" HorizontalAlignment="Center" Margin="0,6,0,0"/>
         </StackPanel>
       </Button>
       <Button x:Name="ButtonDev" Height="130">
@@ -963,7 +997,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
         <Button x:Name="ButtonBack" Content="Retour" Margin="0,0,10,0"/>
-        <Button x:Name="ButtonStartDev" Content="Installer" Background="#1F3A8A"/>
+        <Button x:Name="ButtonStartDev" Content="Installer" Background="#B45309"/>
       </StackPanel>
     </Grid>
 
@@ -976,7 +1010,10 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
       <TextBlock x:Name="ProgressTitle" Text="Installation en cours..." FontSize="22" FontWeight="SemiBold"/>
-      <ProgressBar x:Name="Bar" Grid.Row="1" Height="8" Margin="0,14" Foreground="#5B8CFF" Background="#232732" BorderThickness="0"/>
+      <StackPanel Grid.Row="1" Margin="0,14">
+        <ProgressBar x:Name="Bar" Height="8" Foreground="#F59E0B" Background="#232732" BorderThickness="0"/>
+        <TextBlock x:Name="Hint" Foreground="#9AA1B2" TextWrapping="Wrap" FontSize="12.5" Margin="0,8,0,0"/>
+      </StackPanel>
       <ScrollViewer Grid.Row="2" MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
         <StackPanel x:Name="StepList"/>
       </ScrollViewer>
@@ -985,7 +1022,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
         <Button x:Name="ButtonLog" Content="Ouvrir le journal" Margin="0,0,10,0"/>
         <Button x:Name="ButtonRetry" Content="Réessayer" Visibility="Collapsed" Margin="0,0,10,0"/>
-        <Button x:Name="ButtonNext" Content="Continuer" Visibility="Collapsed" Background="#1F3A8A"/>
+        <Button x:Name="ButtonNext" Content="Continuer" Visibility="Collapsed" Background="#B45309"/>
       </StackPanel>
     </Grid>
 
@@ -997,7 +1034,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
         <Button x:Name="ButtonClose" Content="Fermer" Margin="0,0,10,0"/>
-        <Button x:Name="ButtonPrism" Content="Ouvrir Prism Launcher" Background="#1F3A8A"/>
+        <Button x:Name="ButtonPrism" Content="Ouvrir Prism Launcher" Background="#B45309"/>
       </StackPanel>
     </Grid>
   </Grid>
@@ -1007,13 +1044,18 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $Window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $Xaml))
 $Ui = @{}
 foreach ($name in 'PageHome', 'PageProgress', 'PageEnd', 'ButtonPlay', 'ProgressTitle', 'Bar', 'StepList', 'LogBox',
-                  'ButtonLog', 'ButtonRetry', 'ButtonNext', 'TodoList', 'ButtonClose', 'ButtonPrism', 'PageDev', 'ButtonDev',
+                  'ButtonLog', 'ButtonRetry', 'ButtonNext', 'TodoList', 'ButtonClose', 'ButtonPrism', 'PageDev', 'ButtonDev', 'HomeImage', 'Hint',
                   'FieldPath', 'FieldUser', 'FieldEmail', 'FieldMod', 'FormError', 'ButtonBrowse', 'ButtonBack', 'ButtonStartDev') {
     $Ui[$name] = $Window.FindName($name)
 }
 $Brush = New-Object Windows.Media.BrushConverter
 $State = @{ Job = $null; Rows = @(); Done = 0; Names = $StepNames }
 $Ui.FieldPath.Text = $Config.RepoPath
+if (Test-Path -LiteralPath $Config.IconFile) {
+    $picture = New-Object Windows.Media.Imaging.BitmapImage (New-Object Uri $Config.IconFile)
+    $Window.Icon = $picture
+    $Ui.HomeImage.Fill = New-Object Windows.Media.ImageBrush $picture
+} else { $Ui.HomeImage.Visibility = 'Collapsed' }
 
 function Show-Page([string]$Name) {
     foreach ($page in 'PageHome', 'PageDev', 'PageProgress', 'PageEnd') {
@@ -1030,6 +1072,47 @@ function New-Line([string]$Text, [string]$Color = '#E8EAF0') {
     return $block
 }
 
+# symbole, couleur de la pastille, couleur du texte
+$Looks = @{
+    wait  = @('', '#2A2F3B', '#6B7285')
+    run   = @('●', '#F59E0B', '#FFFFFF')
+    ok    = @('✓', '#22A06B', '#D7DBE6')
+    warn  = @('!', '#D97706', '#FFD180')
+    error = @('✕', '#DC4C4C', '#FF8A80')
+}
+
+function New-StepRow([string]$Name) {
+    $panel = New-Object Windows.Controls.DockPanel
+    $panel.Margin = '0,3,8,3'
+    $badge = New-Object Windows.Controls.Border
+    $badge.Width = 20; $badge.Height = 20; $badge.CornerRadius = 10; $badge.Margin = '0,0,10,0'; $badge.VerticalAlignment = 'Top'
+    $symbol = New-Line '' '#FFFFFF'
+    $symbol.FontSize = 11; $symbol.FontWeight = 'Bold'; $symbol.Margin = '0'
+    $symbol.HorizontalAlignment = 'Center'; $symbol.VerticalAlignment = 'Center'
+    $badge.Child = $symbol
+    [void]$panel.Children.Add($badge)
+    $label = New-Line $Name
+    $label.Margin = '0'
+    [void]$panel.Children.Add($label)
+    $row = @{ Panel = $panel; Badge = $badge; Symbol = $symbol; Label = $label }
+    Set-RowLook $row 'wait' $Name
+    return $row
+}
+
+function Set-RowLook($Row, [string]$Name, [string]$Text) {
+    $look = $Looks[$Name]
+    $Row.Symbol.Text = $look[0]
+    $Row.Badge.Background = $Brush.ConvertFromString($look[1])
+    $Row.Label.Foreground = $Brush.ConvertFromString($look[2])
+    $Row.Label.Text = $Text
+}
+
+function Add-Section([string]$Title) {
+    $line = New-Line $Title '#F59E0B'
+    $line.FontSize = 12; $line.FontWeight = 'SemiBold'; $line.Margin = '0,8,0,4'
+    [void]$Ui.StepList.Children.Add($line)
+}
+
 function Start-Install {
     Show-Page 'PageProgress'
     $Ui.ButtonRetry.Visibility = 'Collapsed'
@@ -1038,9 +1121,12 @@ function Start-Install {
     $Ui.LogBox.Clear()
     $Ui.StepList.Children.Clear()
     $State.Names = if ($Config.Dev) { $StepNames + $DevStepNames } else { $StepNames }
-    $State.Rows = @(foreach ($step in $State.Names) {
-        $row = New-Line "⬜  $step" '#6B7285'
-        [void]$Ui.StepList.Children.Add($row)
+    $Ui.Hint.Text = 'Tu peux laisser faire. Relancer l''installeur est toujours sans danger.'
+    Add-Section 'POUR JOUER'
+    $State.Rows = @(for ($i = 0; $i -lt $State.Names.Count; $i++) {
+        if ($i -eq $StepNames.Count) { Add-Section 'POUR DÉVELOPPER' }
+        $row = New-StepRow $State.Names[$i]
+        [void]$Ui.StepList.Children.Add($row.Panel)
         $row
     })
     $State.Done = 0
@@ -1052,7 +1138,14 @@ function Start-Install {
     $State.Job = @{ Shell = $job; Handle = $job.BeginInvoke() }
 }
 
-$Icons = @{ run = @('⏳', '#E8EAF0'); ok = @('✅', '#B9F6CA'); warn = @('⚠️', '#FFD180'); error = @('❌', '#FF8A80') }
+# Explications affichées pendant les étapes qui demandent de la patience ou une action.
+$Hints = @{
+    2  = 'Si Prism est ouvert, ferme-le : l''installation continuera toute seule.'
+    7  = 'Si Windows demande une autorisation, réponds « Oui ».'
+    9  = 'packwiz est compilé sur ton PC : quelques minutes sans rien à l''écran, c''est normal.'
+    14 = 'Téléchargement des mods pour l''instance de test.'
+    16 = 'C''est l''étape la plus longue (5 à 15 minutes, environ 1 Go). La fenêtre n''est pas bloquée.'
+}
 
 $Timer = New-Object Windows.Threading.DispatcherTimer
 $Timer.Interval = [TimeSpan]::FromMilliseconds(120)
@@ -1064,25 +1157,30 @@ $Timer.Add_Tick({
             $Ui.LogBox.ScrollToEnd()
         } elseif ($message.Type -eq 'step') {
             $row = $State.Rows[$message.Index]
-            $icon = $Icons[$message.State]
-            $text = "$($icon[0])  $($State.Names[$message.Index])"
+            $text = $State.Names[$message.Index]
             if ($message.Detail) { $text += "  —  $($message.Detail)" }
-            $row.Text = $text
-            $row.Foreground = $Brush.ConvertFromString($icon[1])
-            $row.BringIntoView()
+            Set-RowLook $row $message.State $text
+            $row.Panel.BringIntoView()
+            if ($message.State -eq 'run') {
+                $Ui.ProgressTitle.Text = "Installation — étape $($message.Index + 1) sur $($State.Names.Count)"
+                if ($Hints.ContainsKey($message.Index)) { $Ui.Hint.Text = $Hints[$message.Index] }
+                else { $Ui.Hint.Text = 'Tu peux laisser faire. Relancer l''installeur est toujours sans danger.' }
+            }
             if ($message.State -in 'ok', 'warn') { $State.Done++; $Ui.Bar.Value = $State.Done }
         } elseif ($message.Type -eq 'done') {
             $State.Job.Shell.Dispose()
             $State.Job = $null
             if ($message.Success) {
                 $Ui.ProgressTitle.Text = 'Installation terminée'
+                $Ui.Hint.Text = 'Clique sur « Continuer » pour voir ce qu''il te reste à faire.'
                 $Ui.ButtonNext.Visibility = 'Visible'
             } else {
                 $Ui.ProgressTitle.Text = "L'installation s'est arrêtée"
+                $Ui.Hint.Text = 'Le détail est dans le journal ci-dessous.'
                 $Ui.ButtonRetry.Visibility = 'Visible'
                 [void][Windows.MessageBox]::Show($Window,
                     "$($message.Message)`n`nRien n'est cassé : corrige le problème puis clique sur « Réessayer ».`nJournal : $($Config.LogFile)",
-                    'Coop Modding', 'OK', 'Warning')
+                    'Cop-Mod', 'OK', 'Warning')
             }
         }
     }
@@ -1133,7 +1231,8 @@ $Ui.ButtonNext.Add_Click({
         $todo += "Donne ton pseudo GitHub ($($Config.GitHubUser)) à Enric, puis accepte son invitation (mail ou github.com/notifications)."
         $todo += 'Au premier « git push », une fenêtre s''ouvre : connecte-toi à GitHub.'
         $todo += "Ton projet est dans $($Config.RepoPath) (raccourci sur le Bureau). Dans VS Code, réponds « Oui, je fais confiance aux auteurs »."
-        $todo += 'Avant d''ouvrir une Pull Request, teste dans l''instance « Cop-Mod - TEST ».'
+        $todo += 'Avant d''ouvrir une Pull Request, teste dans l''instance « Cop-Mod - TEST » (connecte-toi à un monde solo : l''autocomplétion KubeJS se génère à ce moment-là).'
+        $todo += 'Avant de supprimer l''instance TEST : supprime d''abord le dossier « kubejs » qu''elle contient. C''est un lien vers ton projet.'
     }
     $Ui.TodoList.Children.Clear()
     $number = 1
@@ -1149,7 +1248,7 @@ $Window.Add_Closing({
     param($window, $closing)
     if ($State.Job) {
         $answer = [Windows.MessageBox]::Show($window, "L'installation n'est pas finie. Fermer quand même ?`nTu pourras la relancer sans risque.",
-            'Coop Modding', 'YesNo', 'Question')
+            'Cop-Mod', 'YesNo', 'Question')
         if ($answer -ne 'Yes') { $closing.Cancel = $true }
         else { [void]$State.Job.Shell.BeginStop($null, $null) }
     }

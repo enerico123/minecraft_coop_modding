@@ -66,6 +66,18 @@ Au prochain lancement de Minecraft, Prism met à jour tes mods tout seul
 
 > À faire **une seule fois**. Ensuite, tu cliques juste sur « Lancer ».
 
+### ⚡ Le plus simple : l'installeur en un clic (Windows 10 et 11)
+
+1. Télécharge **[Cop-Mod-Installeur.zip](https://github.com/enerico123/minecraft_coop_modding/releases/latest/download/Cop-Mod-Installeur.zip)**.
+2. Clic droit sur le zip → **Extraire tout**.
+3. Double-clique sur **`Installer-Coop-Modding.bat`** (si Windows affiche un avertissement : **Informations complémentaires → Exécuter quand même**).
+4. Choisis **🎮 Jouer**, ou **🛠️ Jouer + Développer** pour installer aussi les outils de modding.
+5. Fais ce que l'écran final demande : compte Microsoft dans Prism et **whitelist** (demande à Enric).
+
+L'installeur peut être relancé sans danger : il sert aussi à réparer. Son code est dans `installer/` ; une nouvelle version se publie avec une étiquette `installer-vX.Y`.
+
+Tu préfères tout faire à la main ? Suis les étapes ci-dessous.
+
 ### 1. Prérequis
 
 - Un compte **Minecraft Java Edition** (compte Microsoft).
