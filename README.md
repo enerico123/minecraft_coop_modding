@@ -16,11 +16,12 @@ Tout est synchronisé automatiquement depuis ce repo GitHub : pas de fichiers à
 4. [Créer des mods : le workflow](#-créer-des-mods--le-workflow)
 5. [Tester ses mods en local](#-tester-ses-mods-en-local)
 6. [Exemples KubeJS](#-exemples-kubejs)
-7. [Ajouter un mod public (Modrinth)](#-ajouter-un-mod-public-modrinth)
-8. [Reload ou restart ? Ce qui se passe après un merge](#-reload-ou-restart--ce-qui-se-passe-après-un-merge)
-9. [Règles du projet](#-règles-du-projet)
-10. [Dépannage](#-dépannage)
-11. [Contexte technique (pour les IA et les curieux)](#-contexte-technique-pour-les-ia-et-les-curieux)
+7. [Créer un mod Java](#-créer-un-mod-java)
+8. [Ajouter un mod public (Modrinth)](#-ajouter-un-mod-public-modrinth)
+9. [Reload ou restart ? Ce qui se passe après un merge](#-reload-ou-restart--ce-qui-se-passe-après-un-merge)
+10. [Règles du projet](#-règles-du-projet)
+11. [Dépannage](#-dépannage)
+12. [Contexte technique (pour les IA et les curieux)](#-contexte-technique-pour-les-ia-et-les-curieux)
 
 ---
 
@@ -368,6 +369,47 @@ ServerEvents.recipes(event => {
 
 ---
 
+## ☕ Créer un mod Java
+
+> KubeJS suffit pour la plupart des idées. Passe au **Java** quand KubeJS ne peut pas faire ce que tu veux (changer la pose du joueur, l'affichage, le comportement des monstres…). C'est plus long à mettre en place, mais tout est possible. Exemple réel dans ce repo : `sources/enerico_ko/` (le mode K.O.).
+
+### Ce qui change par rapport à KubeJS
+
+| | KubeJS | Mod Java |
+|---|---|---|
+| **Où est ton code** | `kubejs/…` | `sources/<identifiant>/` (projet Gradle) |
+| **Tester en solo** | Instance de test + `/reload` | `.\gradlew runClient` (Minecraft de dev, sans Prism) |
+| **Ce qui est distribué aux joueurs** | Tes fichiers `kubejs/` | **Le `.jar` compilé dans `mods/`**, rien d'autre |
+| **Après un merge** | Reload (scripts serveur) | **Redémarrage** du serveur + chacun relance Minecraft |
+
+Le dossier `sources/` est là pour que tout le monde puisse lire ton code : il n'est **jamais** envoyé aux joueurs (il est dans `.packwizignore`). Seul le `.jar` compte pour le jeu.
+
+### Outils en plus
+- **JDK 21** (le kit de développement Java, pas seulement Java pour jouer).
+- Un éditeur : **IntelliJ IDEA Community** (conseillé pour Java) ou VS Code.
+- Le premier `gradlew` télécharge ~1 Go et prend ~4 minutes. Les suivants sont rapides.
+
+### Pas à pas
+
+1. **Crée ta branche** depuis `main` à jour, comme d'habitude (`pseudo/nom-du-mod`).
+2. **Crée le projet** dans `sources/<identifiant>/` à partir du modèle officiel NeoForge 1.21.1 : https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle. Dans `gradle.properties`, mets `mod_id=<identifiant>` (même règles de nommage que KubeJS), `mod_group_id=com.<pseudo>.<nom>` et `mod_version=0.1.0`. Supprime les classes d'exemple, le dossier `.github/` du modèle et `TEMPLATE_LICENSE.txt`.
+3. **Écris ton mod**, étape par étape, en testant à chaque fois :
+   ```
+   cd sources\<identifiant>
+   .\gradlew runClient
+   ```
+   Pour tester à deux joueurs sur ton PC, ajoute dans `build.gradle` (bloc `runs`) un second client (`--username Dev2`, dossier `run/client2`) et un serveur (dossier `run/server`, `online-mode=false`), puis lance `runServer`, `runClient` et `runClient2` et connecte-toi à `localhost`. L'EULA de Minecraft (`run/server/eula.txt`) est à accepter **toi-même**.
+4. **Compile** : `.\gradlew build` → le jar est dans `sources/<identifiant>/build/libs/`.
+5. **Teste avec tout le pack** : copie le jar dans le dossier `mods/` de ton instance Prism de test et lance le jeu (KubeJS et les autres mods sont là, pas dans `runClient`).
+6. **Livre le jar** : copie-le dans `mods/` **de ce repo**. Nouvelle version d'un mod existant ? **Supprime l'ancien jar** de `mods/`, sinon le jeu plante (deux jars du même mod).
+7. `packwiz refresh`, puis `git status` : seuls ton jar, `sources/<identifiant>/`, `index.toml` et `pack.toml` doivent apparaître. Commit, push, Pull Request comme d'habitude, en précisant **« redémarrage nécessaire »**.
+
+⚠️ `packwiz refresh` lit **ton disque**, pas git : si tu as d'autres changements en cours sans rapport avec ce mod, mets-les de côté avant (`git stash -u`) puis remets-les après (`git stash pop`), sinon la vérification de la PR échoue.
+
+> 💡 Besoin d'aide ? Donne à ton IA ce README : la section **« Guide IA : créer un mod Java »** (tout en bas) décrit la marche à suivre complète.
+
+---
+
 ## 📦 Ajouter un mod public (Modrinth)
 
 1. Cherche le mod sur **https://modrinth.com** et vérifie qu'il existe pour **NeoForge 1.21.1**.
@@ -476,3 +518,62 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 - Sauvegardes du monde : hebdomadaire (nuit de dimanche à lundi) + automatiquement avant chaque restart.
 
 **Pour aider à écrire un script KubeJS :** vérifier dans quel dossier il doit aller (`server_scripts` / `startup_scripts` / `client_scripts`, dans le sous-dossier `<identifiant>` du mod), utiliser le namespace `<identifiant>:` pour tout nouveau bloc/item, respecter les règles de nommage (minuscules, `a-z0-9_`), rappeler `packwiz refresh` avant le commit, et préciser si le changement déclenchera un `reload` ou un `restart`.
+
+### Guide IA : créer un mod Java (NeoForge)
+
+> Pour une IA qui aide un participant à créer un **mod Java**. Pour du contenu faisable en KubeJS, reste sur KubeJS (voir plus haut).
+
+**0. Règles du projet (à respecter et à rappeler)**
+- Un mod = un identifiant `pseudo_nommod` (a-z, 0-9, `_`). Jamais de majuscule, d'accent ou de tiret.
+- Une branche par mod : `pseudo/nom-du-mod`, créée depuis `main` à jour. Jamais de travail sur `main`.
+- Ne touche pas à `.github/`, `.gitattributes`, `pack.toml`, `index.toml` à la main (`index.toml` = `packwiz refresh`). `.gitignore` et `.packwizignore` : seulement avec l'accord du participant.
+- Ne fais ni commit, ni push, ni merge sans l'accord du participant. `gh` n'est pas forcément installé : la PR s'ouvre à la main via `https://github.com/enerico123/minecraft_coop_modding/pull/new/<branche>`.
+- Seul Enric merge dans `main`.
+
+**1. Outils nécessaires (une fois)** : JDK 21 (pas seulement le JRE), Git, packwiz (Go). IDE conseillé : IntelliJ IDEA Community. Le premier build télécharge ~1 Go et prend ~4 min.
+
+**2. Créer le projet**
+- Code dans `sources/<identifiant>/` (dans CE repo), à partir du modèle https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle (déjà en NeoForge 21.1.268).
+- `gradle.properties` : `mod_id=<identifiant>`, `mod_name`, `mod_group_id=com.<pseudo>.<nom>`, `mod_version=0.1.0`.
+- Supprimer les classes d'exemple, le `.github/` du modèle et `TEMPLATE_LICENSE.txt`.
+- `sources/` **doit** être dans `.packwizignore` (sinon le code est distribué aux joueurs). Vérifier après `packwiz refresh` : `Select-String sources index.toml` ne doit rien afficher.
+- `.vscode/` doit aussi être dans `.gitignore` **et** `.packwizignore` (sinon packwiz l'indexe depuis le disque et la CI échoue).
+- Le `.gitignore` du modèle exclut `build/`, `.gradle/`, `run/` : ne jamais les commiter.
+
+**3. Développer et tester (sans Prism)** — dans `sources/<identifiant>/` :
+- Dans `build.gradle` (bloc `runs`), pour tester à deux joueurs : `client` avec `programArguments.addAll '--username', 'Dev1'` ; `client2` avec `client()`, `gameDirectory = file('run/client2')` et `'--username', 'Dev2'` ; `server` avec `server()` et `gameDirectory = file('run/server')`.
+- Serveur local : `run/server/server.properties` avec `online-mode=false` et `enforce-secure-profile=false`. L'EULA (`run/server/eula.txt`, `eula=true`) doit être acceptée **par le participant**, jamais par l'IA.
+- Commandes : `.\gradlew build`, `.\gradlew runClient`, `.\gradlew runClient2`, `.\gradlew runServer`. Connexion multijoueur à `localhost`.
+- Travailler **par étapes** et tester chacune. L'IA ne voit pas le jeu : le participant décrit ce qu'il voit ou colle les logs. Ne pas deviner une API : vérifier (`javap`, sources, erreurs de compilation).
+- Éviter les paquets réseau si possible (réutiliser ce que Minecraft synchronise déjà, par ex. les attributs). Données par joueur : `player.getPersistentData()` (sauvegardées avec le joueur).
+- Sons : OGG Vorbis **mono** (`ffmpeg -ac 1 -c:a libvorbis -q:a 5`), déclarés dans `assets/<id>/sounds.json`. Jamais de sons ripés (YouTube, jeux) : le repo est public.
+- `runClient` ne contient **ni KubeJS ni les autres mods**.
+
+**4. Livrer** — le livrable est le `.jar` : seul `mods/<identifiant>-<version>.jar` est distribué aux joueurs et au serveur.
+1. `.\gradlew build` → `sources/<id>/build/libs/<id>-<version>.jar`.
+2. Copier le jar dans `mods/` du repo. **Nouvelle version : supprimer l'ANCIEN jar de `mods/`** (deux jars du même mod = crash au démarrage).
+3. **Test d'intégration** : copier le jar dans `mods/` de l'instance Prism de test et lancer le jeu avec tout le pack.
+4. Avant `packwiz refresh` : `git status`. packwiz indexe le **disque**, pas git. Tout changement sans rapport doit être mis de côté (`git stash -u -- <chemins>`) ou travaillé dans un `git worktree` séparé, sinon l'index ne correspond pas au commit et la CI échoue.
+5. `packwiz refresh`, puis vérifier `git diff index.toml` : seule la ligne du jar doit apparaître.
+6. `git add` des fichiers voulus (pas `git add .`) : `mods/<jar>`, `sources/<id>/`, `index.toml`, `pack.toml`.
+7. Commit, `git push -u origin <branche>`, puis ouvrir la PR à la main.
+8. Dans la PR, préciser que c'est un **redémarrage** serveur (`mods/` modifié) et que chaque joueur doit relancer Minecraft. Le mod doit exister côté serveur **et** côté joueurs.
+9. `git stash pop` si un stash a été fait à l'étape 4.
+
+**5. Conflit de merge sur `index.toml` / `pack.toml`** (fréquent) : fichiers générés, toujours la même solution, sur la branche du mod :
+```
+git fetch
+git merge origin/main
+git checkout --theirs index.toml pack.toml
+packwiz refresh
+git add index.toml pack.toml
+git commit
+git push
+```
+Si un autre fichier est en conflit, deux personnes ont modifié le même fichier : en parler avant.
+
+**6. Pièges connus**
+- Le serveur fait `kick @a` avant `stop` lors d'un redéploiement : ne pas faire mourir un joueur sur déconnexion ; sauvegarder son état et le restaurer à la reconnexion.
+- Ne pas livrer un jar qui ne correspond plus à `sources/` : recompiler à chaque modification.
+- Ne jamais merger deux mods qui gèrent le même événement de la même façon (ex. deux mods de « K.O. »).
+- Gradle « Address already in use » : souvent un jeu ou un serveur de dev encore ouvert ; fermer puis relancer.
