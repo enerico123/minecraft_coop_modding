@@ -13,6 +13,10 @@ file = "kubejs/assets/enerico_pierre/textures/item/pierre_test.png"
 hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
 
 [[files]]
+file = "kubejs/server_scripts/ctaijine_KO/couscous_taijine_ko.js"
+hash = "9701e583ed4714e1e78da2a6eec7ff58fdd6acaceb4a16e1f190bd3ad4af2f0d"
+
+[[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
 hash = "d960a73d880247e0695470c67ba0c9639605384914e1831851516de1293ba6cc"
 
