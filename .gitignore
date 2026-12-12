@@ -3,3 +3,4 @@ kubejs/README.txt
 kubejs/config/
 kubejs/exported/
 kubejs/*_scripts/*.js
+.vscode/

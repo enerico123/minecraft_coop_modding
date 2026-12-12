@@ -1,0 +1,10 @@
+{
+  "ko": {
+    "subtitle": "subtitles.enerico_ko.ko",
+    "sounds": [ { "name": "enerico_ko:ko" } ]
+  },
+  "revive": {
+    "subtitle": "subtitles.enerico_ko.revive",
+    "sounds": [ { "name": "enerico_ko:revive" } ]
+  }
+}
