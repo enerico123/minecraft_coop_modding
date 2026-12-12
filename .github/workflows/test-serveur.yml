@@ -1,0 +1,63 @@
+name: Tester le serveur
+
+# Sur chaque Pull Request qui touche au jeu : un serveur jetable démarre avec ses changements.
+# Ne touche jamais au vrai serveur.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mods/**'
+      - 'kubejs/**'
+      - 'config/**'
+      - 'pack.toml'
+      - 'index.toml'
+      - '.github/scripts/test-serveur.sh'
+      - '.github/workflows/test-serveur.yml'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: test-serveur-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  demarrage:
+    name: Démarrer un serveur avec le pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le repo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # le code testé n'a accès à aucun jeton
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Installer Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Installer packwiz
+        run: go install github.com/packwiz/packwiz@latest
+
+      - name: Démarrer le serveur de test
+        env:
+          MINECRAFT_EULA: ${{ vars.MINECRAFT_EULA }}
+        run: bash .github/scripts/test-serveur.sh lancer . "$RUNNER_TEMP/serveur" "$RUNNER_TEMP/rapport.md"
+
+      - name: Résumé
+        if: always()
+        run: cat "$RUNNER_TEMP/rapport.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Écrire l'erreur dans la Pull Request
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/rapport.md"
