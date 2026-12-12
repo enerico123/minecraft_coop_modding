@@ -14,7 +14,7 @@ hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
 
 [[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
-hash = "7b435539654feba2c2b3f9bc24a80ad880ee4111be476d224dae6d58d337b70b"
+hash = "d960a73d880247e0695470c67ba0c9639605384914e1831851516de1293ba6cc"
 
 [[files]]
 file = "kubejs/server_scripts/enerico_pierre/recettes.js"

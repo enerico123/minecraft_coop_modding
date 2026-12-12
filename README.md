@@ -41,7 +41,7 @@ Enric relit et merge  ← seul Enric peut merger dans main
         ▼
 GitHub Action : se connecte au serveur et déploie
         ├─ scripts serveur / datapacks → reload à chaud (personne n'est déconnecté)
-        └─ nouveaux mods / blocs / items  → annonce en jeu, 30 s, redémarrage du serveur
+        └─ nouveaux mods / blocs / items  → annonce en jeu, ~5 min, déconnexion, redémarrage du serveur
         │
         ▼
 Au prochain lancement de Minecraft, Prism met à jour tes mods tout seul
@@ -214,6 +214,21 @@ Quelques secondes après l'ouverture de la PR, GitHub affiche le résultat de la
 
 **9. Enric relit et merge** → déploiement automatique sur le serveur. 🚀
 
+### En cas de conflit sur `index.toml` / `pack.toml`
+
+Ça arrive quand quelqu'un d'autre a été mergé pendant que ta PR était ouverte (ces deux fichiers changent à chaque `packwiz refresh`). Comme ils sont **générés automatiquement**, la solution est toujours la même, sur ta branche :
+
+```
+git merge main
+git checkout --theirs index.toml pack.toml
+packwiz refresh
+git add .
+git commit -m "Merge main"
+git push
+```
+
+Si le conflit touche **un autre fichier** (un script, une texture…), c'est que deux personnes ont modifié le même fichier : parles-en avec l'autre personne avant de résoudre.
+
 ---
 
 ## 🧪 Tester ses mods en local
@@ -249,23 +264,46 @@ Avant d'ouvrir une PR, teste dans un **monde solo** pour ne pas casser le serveu
 
 Documentation officielle : **https://kubejs.com/** — exemples et wiki complets.
 
-### Où mettre quoi
+### Un mod = un identifiant = un sous-dossier
+
+Chaque mod a un **identifiant unique** au format **`pseudo_nommod`** (ex. `enerico_pierre`, `couscous_magie`).
+On retrouve cet identifiant **comme sous-dossier dans chaque catégorie** dont le mod a besoin, et **comme namespace** de ses blocs/items (`enerico_pierre:pierre_test`).
 
 ```
 kubejs/
-├── server_scripts/   → événements, recettes, loot, commandes      (reload à chaud ✅)
-├── startup_scripts/  → création de NOUVEAUX blocs / items          (redémarrage ⚠️)
-├── client_scripts/   → infobulles, interface                       (relance du jeu)
-└── assets/kubejs/    → textures, traductions de nos blocs/items    (redémarrage ⚠️)
-    ├── textures/item/
-    ├── textures/block/
-    └── lang/fr_fr.json
+├── startup_scripts/                 → création de NOUVEAUX blocs / items     (redémarrage ⚠️)
+│   └── enerico_pierre/
+│       └── items.js
+├── server_scripts/                  → événements, recettes, loot, commandes  (reload à chaud ✅)
+│   ├── enerico_bienvenue/
+│   │   └── bienvenue.js
+│   └── enerico_pierre/
+│       └── recettes.js
+├── client_scripts/                  → infobulles, interface                  (relance du jeu)
+│   └── <identifiant>/...
+└── assets/                          → textures, traductions                  (redémarrage ⚠️)
+    └── enerico_pierre/              ← = le namespace du mod
+        ├── lang/
+        │   ├── fr_fr.json
+        │   └── en_us.json
+        └── textures/
+            ├── item/pierre_test.png
+            └── block/...
 ```
 
-> **Convention :** préfixe tes fichiers et tes IDs avec ton pseudo pour éviter les conflits.
-> Ex. : `kubejs/server_scripts/enerico_bienvenue.js`, item `kubejs:enerico_pierre_magique`.
+Pourquoi c'est important :
+- **Chacun travaille dans ses propres dossiers** → presque plus de conflits de merge.
+- **Chaque mod a son propre fichier de traduction** → personne ne modifie le même `fr_fr.json`.
+- **Les namespaces empêchent deux mods de créer le même identifiant d'item.**
 
-### Message quand un joueur se connecte — `server_scripts/` (reload)
+### Règles de nommage (imposées en partie par Minecraft)
+
+- Identifiant de mod : **`pseudo_nommod`**, en **minuscules**, uniquement `a-z`, `0-9` et `_`.
+- Noms d'items, de blocs, de dossiers et de fichiers de textures : **mêmes règles** — pas de majuscules, pas d'accents, pas d'espaces, pas de tirets.
+- **Une majuscule dans un identifiant ou un nom de texture fait crasher le jeu au démarrage.**
+- Utilise **exactement le même identifiant** dans tous les dossiers de ton mod.
+
+### Message quand un joueur se connecte — `server_scripts/enerico_bienvenue/bienvenue.js` (reload)
 
 ```js
 PlayerEvents.loggedIn(event => {
@@ -273,7 +311,7 @@ PlayerEvents.loggedIn(event => {
 })
 ```
 
-### Nouvelle recette — `server_scripts/` (reload)
+### Nouvelle recette — `server_scripts/<identifiant>/recettes.js` (reload)
 
 ```js
 ServerEvents.recipes(event => {
@@ -288,7 +326,7 @@ ServerEvents.recipes(event => {
 })
 ```
 
-### Réagir quand on casse un bloc — `server_scripts/` (reload)
+### Réagir quand on casse un bloc — `server_scripts/<identifiant>/...js` (reload)
 
 ```js
 BlockEvents.broken(event => {
@@ -298,22 +336,35 @@ BlockEvents.broken(event => {
 })
 ```
 
-### Nouvel item — `startup_scripts/` (redémarrage)
+### Nouvel item — exemple complet du mod `enerico_pierre` (redémarrage)
+
+**`kubejs/startup_scripts/enerico_pierre/items.js`** — crée l'item :
 
 ```js
 StartupEvents.registry('item', event => {
-  event.create('enerico_pierre_magique')
+  event.create('enerico_pierre:pierre_test')
 })
 ```
 
-- Texture (16×16 px, PNG) : `kubejs/assets/kubejs/textures/item/enerico_pierre_magique.png`
-- Nom affiché, dans `kubejs/assets/kubejs/lang/fr_fr.json` :
+**`kubejs/server_scripts/enerico_pierre/recettes.js`** — comment l'obtenir (2 blocs de terre) :
 
-  ```json
-  {
-    "item.kubejs.enerico_pierre_magique": "Pierre magique"
-  }
-  ```
+```js
+ServerEvents.recipes(event => {
+  event.shapeless('enerico_pierre:pierre_test', ['minecraft:dirt', 'minecraft:dirt'])
+})
+```
+
+**`kubejs/assets/enerico_pierre/lang/fr_fr.json`** — nom affiché (même chose dans `en_us.json` en anglais) :
+
+```json
+{
+  "item.enerico_pierre.pierre_test": "Pierre de test"
+}
+```
+
+**`kubejs/assets/enerico_pierre/textures/item/pierre_test.png`** — texture **16×16 px**, PNG, même nom que l'item.
+
+> Format de la clé de traduction : `item.<identifiant_du_mod>.<nom_de_l_item>` (et `block.…` pour un bloc).
 
 ---
 
@@ -338,10 +389,12 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 | Ce que tu as modifié | Serveur | Joueurs |
 |---|---|---|
 | `kubejs/server_scripts/`, datapacks | `reload` automatique — personne n'est déconnecté | rien à faire |
-| `mods/`, `kubejs/startup_scripts/`, `kubejs/assets/`, `config/` | annonce en jeu → 30 s → redémarrage automatique | **relancer Minecraft** pour récupérer les nouveaux fichiers |
+| `mods/`, `kubejs/startup_scripts/`, `kubejs/assets/`, `config/` | annonce en jeu → ~5 min de jeu → titre « Redémarrage dans 30 s » → déconnexion → sauvegarde → redémarrage | **fermer Minecraft, le relancer depuis Prism**, se reconnecter |
 | `kubejs/client_scripts/`, mod uniquement client | (reload) | **relancer Minecraft** |
 
 **Pourquoi relancer pour les nouveaux blocs/items ?** À la connexion, client et serveur comparent leur liste de blocs/items. Si elle diffère, la connexion est refusée. Cette liste n'est construite qu'au démarrage du jeu.
+
+**Pourquoi attendre ~5 min avant le redémarrage ?** GitHub garde l'ancienne liste des mods en cache jusqu'à 5 minutes. En attendant, on est sûr que quand tu relances Minecraft, Prism récupère bien la nouvelle version.
 
 **Conseil :** fais un maximum de choses en `server_scripts/` (zéro interruption). Regroupe les nouveaux blocs/items/mods pour limiter les redémarrages.
 
@@ -352,7 +405,7 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 1. **Jamais de travail direct sur `main`** : toujours une branche + une Pull Request (de toute façon, `main` est protégée).
 2. **Teste en solo** avant d'ouvrir une PR.
 3. **`packwiz refresh` avant chaque commit.**
-4. **Préfixe tes fichiers et IDs avec ton pseudo.**
+4. **Un mod = un identifiant `pseudo_nommod` = un sous-dossier** dans chaque catégorie (voir [Exemples KubeJS](#-exemples-kubejs)). Minuscules, chiffres et `_` uniquement.
 5. **Ne modifie pas les scripts des autres** sans leur accord.
 6. **Ne supprime jamais un mod sans en parler** : tous ses blocs/items disparaissent du monde.
 7. **Pas de mods lourds** sans en discuter : le serveur a des ressources limitées.
@@ -373,6 +426,10 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 | ❌ sur ma Pull Request | `packwiz refresh` oublié | `packwiz refresh` sur ta branche, commit, push |
 | L'Action GitHub est rouge | `packwiz refresh` oublié, ou souci de déploiement | Ouvre l'onglet **Actions**, lis l'étape en rouge |
 | `push` refusé sur `main` | `main` est protégée | Normal : travaille sur une branche et ouvre une PR |
+| Conflit sur `index.toml` / `pack.toml` | Une autre PR a été mergée avant la tienne | Voir [En cas de conflit](#en-cas-de-conflit-sur-indextoml--packtoml) |
+| Crash au démarrage du jeu après ton mod | Majuscule / accent / espace dans un identifiant ou un nom de fichier | Respecte les [règles de nommage](#règles-de-nommage-imposées-en-partie-par-minecraft) |
+| Item avec une texture violette et noire | Texture introuvable | Vérifie le chemin `assets/<identifiant>/textures/item/<nom_item>.png` |
+| Item affiché `item.xxx.yyy` au lieu de son nom | Traduction manquante | Ajoute la clé dans `assets/<identifiant>/lang/fr_fr.json` |
 | Erreur KubeJS | Erreur dans un script | Logs : `minecraft/logs/kubejs/server.log` ou `startup.log` |
 | `packwiz` non reconnu | PATH | Ajoute `%USERPROFILE%\go\bin` au PATH, rouvre le terminal |
 
@@ -390,7 +447,7 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 - `pack.toml` : métadonnées du pack (versions, hash de l'index).
 - `index.toml` : liste de tous les fichiers distribués + hash SHA-256. Généré par `packwiz refresh`.
 - `mods/*.pw.toml` : fiches des mods publics (URL Modrinth + hash), créées par `packwiz modrinth add`.
-- `kubejs/` : nos scripts et assets, distribués tels quels.
+- `kubejs/` : nos scripts et assets, distribués tels quels. **Organisation par mod** : chaque mod a un identifiant `pseudo_nommod` (minuscules, `a-z0-9_`) utilisé comme sous-dossier dans `startup_scripts/`, `server_scripts/`, `client_scripts/`, et comme **namespace** dans `assets/<identifiant>/` et dans les IDs (`<identifiant>:<nom>`). KubeJS charge les scripts des sous-dossiers récursivement. Ne jamais utiliser le namespace `kubejs:` pour un nouveau contenu.
 - `.gitattributes` : `* -text` → **git ne convertit pas les fins de ligne**. Indispensable, sinon le hash calculé sous Windows (CRLF) ne correspond plus au fichier servi par GitHub (LF) → `Hash invalid`.
 - `.packwizignore` : fichiers non distribués aux joueurs (`.github/`, `README.md`).
 - `.github/workflows/deploy.yml` : vérification (PR + push) et déploiement automatique (push sur `main`).
@@ -409,11 +466,13 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 1. Calcule les fichiers modifiés : si `mods/`, `kubejs/startup_scripts/`, `kubejs/assets/` ou `config/` → mode `restart`, sinon `reload`.
 2. SSH vers le serveur et exécute `deploy.sh <sha> <mode>`. L'URL utilisée contient le **SHA du commit** (pas `main`) pour contourner le cache.
    - `reload` : packwiz-installer (côté serveur) puis commande `reload` envoyée dans la console.
-   - `restart` : annonce `say`, 30 s, `stop`, packwiz-installer, relance du serveur.
+   - `restart` : annonce `say`, ~4 min 30 d'attente (expiration du cache GitHub), titre + 30 s, `kick @a` avec message explicite, `stop`, sauvegarde du monde, packwiz-installer, relance du serveur.
 
 **Serveur**
 - Linux (Ubuntu 24.04 ARM). Le serveur tourne dans une session `screen` nommée `minecraft`.
 - `start.sh` : sync packwiz depuis `main` puis `./run.sh`. Lancé automatiquement au boot (cron `@reboot`).
 - Whitelist activée.
 
-**Pour aider à écrire un script KubeJS :** vérifier dans quel dossier il doit aller (`server_scripts` / `startup_scripts` / `client_scripts`), préfixer les IDs avec le pseudo du participant, rappeler `packwiz refresh` avant le commit, et préciser si le changement déclenchera un `reload` ou un `restart`.
+- Sauvegardes du monde : hebdomadaire (nuit de dimanche à lundi) + automatiquement avant chaque restart.
+
+**Pour aider à écrire un script KubeJS :** vérifier dans quel dossier il doit aller (`server_scripts` / `startup_scripts` / `client_scripts`, dans le sous-dossier `<identifiant>` du mod), utiliser le namespace `<identifiant>:` pour tout nouveau bloc/item, respecter les règles de nommage (minuscules, `a-z0-9_`), rappeler `packwiz refresh` avant le commit, et préciser si le changement déclenchera un `reload` ou un `restart`.
