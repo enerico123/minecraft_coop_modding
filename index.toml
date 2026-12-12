@@ -1,8 +1,28 @@
 hash-format = "sha256"
 
 [[files]]
+file = "kubejs/assets/enerico_pierre/lang/en_us.json"
+hash = "4ee6945221c0ab4eaeaf060e6faa1bcd764a0f9d28e7dacbe4664fa9180795ff"
+
+[[files]]
+file = "kubejs/assets/enerico_pierre/lang/fr_fr.json"
+hash = "de34ee4de61d8f351dc9a105ffcabfbada4c0a9bd56dd94d5f5d18291d6592c8"
+
+[[files]]
+file = "kubejs/assets/enerico_pierre/textures/item/pierre_test.png"
+hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
+
+[[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
-hash = "ae70c259a949b5d661d68a745926f5306f89176532fd6128e7e3db6bef23457f"
+hash = "7b435539654feba2c2b3f9bc24a80ad880ee4111be476d224dae6d58d337b70b"
+
+[[files]]
+file = "kubejs/server_scripts/enerico_pierre/recettes.js"
+hash = "a91270d3f42d1cb92004e3903bea44f168356d8d8334e4fbc1af61dd930e5600"
+
+[[files]]
+file = "kubejs/startup_scripts/enerico_pierre/items.js"
+hash = "ff201564539b907b512344a3be48e41f50333590aecdd4416e956e7b8a97e635"
 
 [[files]]
 file = "mods/better-advanced-tooltips.pw.toml"
