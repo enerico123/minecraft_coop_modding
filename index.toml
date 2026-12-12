@@ -21,6 +21,10 @@ file = "kubejs/server_scripts/enerico_pierre/recettes.js"
 hash = "a91270d3f42d1cb92004e3903bea44f168356d8d8334e4fbc1af61dd930e5600"
 
 [[files]]
+file = "kubejs/server_scripts/terreau/terreau.js"
+hash = "b523b39f14def624c3ee8d9548f2171bbb6e861eeedc50977f389bd99c272db7"
+
+[[files]]
 file = "kubejs/startup_scripts/enerico_pierre/items.js"
 hash = "ff201564539b907b512344a3be48e41f50333590aecdd4416e956e7b8a97e635"
 
