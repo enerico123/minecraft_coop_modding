@@ -1,2 +1,6 @@
 .github/
 README.md
+kubejs/README.txt
+kubejs/config/
+kubejs/exported/
+kubejs/*_scripts/*.js

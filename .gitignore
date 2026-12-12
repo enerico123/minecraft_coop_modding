@@ -1,0 +1,5 @@
+# Fichiers générés automatiquement par KubeJS
+kubejs/README.txt
+kubejs/config/
+kubejs/exported/
+kubejs/*_scripts/*.js
