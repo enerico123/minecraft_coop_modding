@@ -1,0 +1,34 @@
+name: Publier l'installeur
+
+# Ne tourne que sur les étiquettes installer-v... (ex. installer-v1.0).
+# Ne déploie rien sur le serveur.
+on:
+  push:
+    tags: ['installer-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Créer la Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le repo
+        uses: actions/checkout@v4
+
+      - name: Préparer le zip
+        run: |
+          shopt -s nullglob
+          zip -j Cop-Mod-Installeur.zip \
+            installer/Installer-Coop-Modding.bat \
+            installer/installer.ps1 \
+            installer/*.png
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Cop-Mod-Installeur.zip \
+            --title "Installeur Cop-Mod ${GITHUB_REF_NAME#installer-}" \
+            --notes "Télécharge **Cop-Mod-Installeur.zip**, fais un clic droit > **Extraire tout**, puis double-clique sur **Installer-Coop-Modding.bat**. Si Windows affiche un avertissement, clique sur **Informations complémentaires** puis **Exécuter quand même**."

@@ -6,3 +6,4 @@ kubejs/exported/
 kubejs/*_scripts/*.js
 sources/
 .vscode/
+installer/
