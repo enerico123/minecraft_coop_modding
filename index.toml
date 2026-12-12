@@ -41,6 +41,10 @@ file = "kubejs/server_scripts/enerico_enclume/enclume_son.js"
 hash = "f9a45adbbc87540bdaf6e9c00443d4095084dd940fd90572ffac8004597ce323"
 
 [[files]]
+file = "kubejs/server_scripts/enerico_kamehameha/recettes.js"
+hash = "1fbd7d2da437fb508c44339075b1998eb261c547630ae6a53407daf2d0d67ca3"
+
+[[files]]
 file = "kubejs/server_scripts/enerico_pierre/recettes.js"
 hash = "a91270d3f42d1cb92004e3903bea44f168356d8d8334e4fbc1af61dd930e5600"
 
@@ -58,12 +62,21 @@ file = "mods/enerico_divinite-0.1.0.jar"
 hash = "350dd4e0a1fbe3b69a4d477765ac4a55c1994bda5c642729dab1b1bfc808c5a5"
 
 [[files]]
+file = "mods/enerico_kamehameha-0.1.0.jar"
+hash = "7e79b570ded1b553c0ecef049d96d0d5c299aa51cb143940c0b9fd0e32673055"
+
+[[files]]
 file = "mods/enerico_ko-0.1.0.jar"
 hash = "f4149b2c8e4e8724c5cd77bd13a2148ac9b508a41e419dacb986eae28fecf003"
 
 [[files]]
 file = "mods/kubejs.pw.toml"
 hash = "be9f3f981dd69822b4a3e5ab6fd677ec69a4e01dcf66c62e239b6ef65f31f0fd"
+metafile = true
+
+[[files]]
+file = "mods/player-animation-library.pw.toml"
+hash = "b58d160c5d2f7405e8e334f574c79138dcfcf80144d6e2b591d2c4748118553d"
 metafile = true
 
 [[files]]
