@@ -82,7 +82,7 @@ Tu préfères tout faire à la main ? Suis les étapes ci-dessous.
 
 - Un compte **Minecraft Java Edition** (compte Microsoft).
 - Demander à **Enric** de t'ajouter à la **whitelist** (donne-lui ton pseudo Minecraft exact).
-- Demander à **Enric** l'**adresse du serveur** (elle n'est volontairement pas écrite ici, le repo est public).
+- Demander à **Enric** l'**adresse du serveur** (seulement pour une installation à la main : l'installeur l'ajoute tout seul).
 
 ### 2. Installer Prism Launcher
 
@@ -247,6 +247,21 @@ Si le conflit touche **un autre fichier** (un script, une texture…), c'est que
 ## 🧪 Tester ses mods en local
 
 Avant d'ouvrir une PR, teste dans un **monde solo** pour ne pas casser le serveur de tout le monde.
+
+### Si tu as installé avec « Jouer + Développer » (le plus simple)
+
+L'installeur a déjà créé l'instance **Cop-Mod - TEST**. Son dossier `kubejs` **est relié à celui de ton projet** : ce que tu modifies dans VS Code est directement en jeu. Rien à copier, pas de `packwiz serve`.
+
+1. Lance **Cop-Mod - TEST** dans Prism et ouvre un **monde solo**.
+2. Script serveur modifié → `/reload` en jeu. Nouvel item, texture ou script de démarrage → ferme et relance le jeu.
+3. Mod Java → copie ton `.jar` dans le dossier `mods/` de l'instance TEST (clic droit sur l'instance → **Dossier**), en supprimant l'ancienne version.
+4. Un mod a été ajouté au pack par quelqu'un d'autre ? Relance l'installeur : il met l'instance TEST à jour sans toucher à ton travail.
+
+L'autocomplétion KubeJS dans VS Code (ProbeJS) apparaît après être entré une fois dans un monde avec cette instance.
+
+⚠️ Avant de supprimer cette instance, supprime d'abord le dossier `minecraft/kubejs` qu'elle contient : c'est un lien vers ton projet.
+
+Les étapes ci-dessous concernent seulement une installation **à la main**.
 
 ### Mettre en place une instance de test (une seule fois)
 
@@ -446,6 +461,14 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 | `mods/`, `kubejs/startup_scripts/`, `kubejs/assets/`, `config/` | annonce en jeu → ~5 min de jeu → titre « Redémarrage dans 30 s » → déconnexion → sauvegarde → redémarrage | **fermer Minecraft, le relancer depuis Prism**, se reconnecter |
 | `kubejs/client_scripts/`, mod uniquement client | (reload) | **relancer Minecraft** |
 
+### 🔄 La relance automatique
+
+Le mod `enerico_relance` (dans le pack) fait ce travail à ta place. Quand le serveur redémarre, un compte à rebours apparaît, ton jeu se ferme, Prism le relance (les nouveaux mods se téléchargent), puis tu es reconnecté. Si le serveur n'est pas encore prêt, le jeu réessaie toutes les 10 s pendant 3 minutes. **Tu n'as rien à faire.**
+
+- Il faut lancer le jeu **depuis Prism**, sous Windows.
+- Si Prism est installé à un endroit inhabituel : indique son chemin dans `config/enerico_relance-client.toml`.
+- Côté serveur, `deploy.sh` met le marqueur `[COOP-RESTART]` dans le message du `kick`. Sans ce marqueur, pas de relance automatique.
+
 **Pourquoi relancer pour les nouveaux blocs/items ?** À la connexion, client et serveur comparent leur liste de blocs/items. Si elle diffère, la connexion est refusée. Cette liste n'est construite qu'au démarrage du jeu.
 
 **Pourquoi attendre ~5 min avant le redémarrage ?** GitHub garde l'ancienne liste des mods en cache jusqu'à 5 minutes. En attendant, on est sûr que quand tu relances Minecraft, Prism récupère bien la nouvelle version.
@@ -475,7 +498,9 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 | `Hash invalid!` au lancement | Fins de ligne modifiées, ou `packwiz refresh` oublié | Vérifie que `.gitattributes` existe, relance `packwiz refresh`, recommite |
 | Mon fichier n'arrive pas en jeu | `packwiz refresh` oublié | `packwiz refresh` puis recommit |
 | Les mises à jour n'arrivent pas | Cache GitHub (~5 min) | Attends quelques minutes et relance le jeu |
-| Connexion refusée : mods / registres différents | Ton jeu n'est pas à jour après un restart | Relance Minecraft |
+| Connexion refusée : mods / registres différents | Ton jeu n'est pas à jour après un restart | Bouton **Relancer le jeu**, ou relance Minecraft depuis Prism |
+| Installation ratée ou incomplète | Coupure, antivirus, autorisation refusée | Relance l'installeur (il répare) ; bouton **Ouvrir le journal** pour l'erreur |
+| Pas de relance automatique après un restart | Jeu lancé hors Prism, ou relance ratée | Envoie à Enric `config/enerico_relance/relance.log` |
 | « You are not white-listed » | Pas dans la whitelist | Demande à Enric |
 | ❌ sur ma Pull Request | `packwiz refresh` oublié | `packwiz refresh` sur ta branche, commit, push |
 | L'Action GitHub est rouge | `packwiz refresh` oublié, ou souci de déploiement | Ouvre l'onglet **Actions**, lis l'étape en rouge |
@@ -502,8 +527,9 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 - `index.toml` : liste de tous les fichiers distribués + hash SHA-256. Généré par `packwiz refresh`.
 - `mods/*.pw.toml` : fiches des mods publics (URL Modrinth + hash), créées par `packwiz modrinth add`.
 - `kubejs/` : nos scripts et assets, distribués tels quels. **Organisation par mod** : chaque mod a un identifiant `pseudo_nommod` (minuscules, `a-z0-9_`) utilisé comme sous-dossier dans `startup_scripts/`, `server_scripts/`, `client_scripts/`, et comme **namespace** dans `assets/<identifiant>/` et dans les IDs (`<identifiant>:<nom>`). KubeJS charge les scripts des sous-dossiers récursivement. Ne jamais utiliser le namespace `kubejs:` pour un nouveau contenu.
+- `installer/` : l'installeur en un clic (non distribué), publié par `.github/workflows/installer-release.yml` sur une étiquette `installer-vX.Y`.
 - `.gitattributes` : `* -text` → **git ne convertit pas les fins de ligne**. Indispensable, sinon le hash calculé sous Windows (CRLF) ne correspond plus au fichier servi par GitHub (LF) → `Hash invalid`.
-- `.packwizignore` : fichiers non distribués aux joueurs (`.github/`, `README.md`).
+- `.packwizignore` : fichiers non distribués aux joueurs (`.github/`, `README.md`, `CLAUDE.md`, `sources/`, `installer/`, fichiers générés par KubeJS et ProbeJS).
 - `.github/workflows/deploy.yml` : vérification (PR + push) et déploiement automatique (push sur `main`).
 
 **Git / GitHub**
@@ -530,6 +556,22 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 - Sauvegardes du monde : hebdomadaire (nuit de dimanche à lundi) + automatiquement avant chaque restart.
 
 **Pour aider à écrire un script KubeJS :** vérifier dans quel dossier il doit aller (`server_scripts` / `startup_scripts` / `client_scripts`, dans le sous-dossier `<identifiant>` du mod), utiliser le namespace `<identifiant>:` pour tout nouveau bloc/item, respecter les règles de nommage (minuscules, `a-z0-9_`), rappeler `packwiz refresh` avant le commit, et préciser si le changement déclenchera un `reload` ou un `restart`.
+
+### Guide IA : « je veux un mod qui fait ça »
+
+> Point de départ pour toute IA à qui un participant décrit une idée. Le participant n'est pas forcément développeur : explique simplement, dis **dans quelle fenêtre** taper chaque commande et ce qui doit s'afficher.
+
+1. **Lis ce README** (au moins « Règles du projet » et ce guide).
+2. **Comprends l'idée** : pose 2 ou 3 questions concrètes (qu'est-ce qui la déclenche ? que voit le joueur ? en solo ou à plusieurs ?). Propose une version simple d'abord.
+3. **Choisis la technique** : KubeJS si possible (recettes, items simples, événements, commandes). Mod Java seulement si KubeJS ne suffit pas (affichage, animations, caméra, comportement nouveau). Dis lequel tu prends et pourquoi.
+4. **Fixe l'identifiant** `pseudo_nommod` et vérifie qu'il n'existe pas déjà dans `kubejs/` ou `sources/`. Avertis si l'idée recoupe un mod existant.
+5. **Prépare la branche** : `pseudo/nom-du-mod` depuis `main` à jour. Ne jamais travailler sur `main`.
+6. **Avance par petites étapes** et fais tester chacune. Tu ne vois pas le jeu : demande ce qui s'affiche, ou lis les logs (`logs/latest.log`, `logs/kubejs/*.log`). Vérifie les API au lieu de les deviner.
+7. **Teste avec tout le pack** dans l'instance TEST, et à deux joueurs si le mod touche à plusieurs joueurs.
+8. **Livre** : `packwiz refresh`, montre `git status`, et **demande l'accord** avant `commit` et `push`. Donne le lien de la Pull Request et dis s'il y aura un redémarrage.
+9. **Ne merge jamais** : seul Enric merge.
+
+Interdits : modifier les mods des autres sans leur accord, `.github/`, `.gitattributes`, `.packwizignore` ; mettre des mots de passe ou des fichiers protégés (musiques, textures de jeux ou d'animes) dans ce repo **public**.
 
 ### Guide IA : créer un mod Java (NeoForge)
 
@@ -558,6 +600,7 @@ Pour retirer un mod : `packwiz remove nom-du-mod` — ⚠️ **demande d'abord �
 - Commandes : `.\gradlew build`, `.\gradlew runClient`, `.\gradlew runClient2`, `.\gradlew runServer`. Connexion multijoueur à `localhost`.
 - Travailler **par étapes** et tester chacune. L'IA ne voit pas le jeu : le participant décrit ce qu'il voit ou colle les logs. Ne pas deviner une API : vérifier (`javap`, sources, erreurs de compilation).
 - Éviter les paquets réseau si possible (réutiliser ce que Minecraft synchronise déjà, par ex. les attributs). Données par joueur : `player.getPersistentData()` (sauvegardées avec le joueur).
+- Mod **uniquement client** : `@Mod(value = ..., dist = Dist.CLIENT)` et `@EventBusSubscriber(value = Dist.CLIENT)`, pour ne rien charger sur le serveur. Exemple : `sources/enerico_relance/`.
 - Sons : OGG Vorbis **mono** (`ffmpeg -ac 1 -c:a libvorbis -q:a 5`), déclarés dans `assets/<id>/sounds.json`. Jamais de sons ripés (YouTube, jeux) : le repo est public.
 - `runClient` ne contient **ni KubeJS ni les autres mods**.
 
