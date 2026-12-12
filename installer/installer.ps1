@@ -2,7 +2,14 @@
 # Lancé par Installer-Coop-Modding.bat. Relançable sans danger : sert aussi à réparer.
 param(
     [switch]$Headless,          # sans fenêtre (pour les tests)
-    [string]$PrismDataDir = ''  # force le dossier de données de Prism (pour les tests)
+    [string]$PrismDataDir = '', # force le dossier de données de Prism (pour les tests)
+    [switch]$Dev,               # les quatre suivants : mode Développeur sans fenêtre (tests)
+    [string]$RepoPath = 'C:\minecraft_coop_modding',
+    [string]$GitHubUser = '',
+    [string]$GitHubEmail = '',
+    [string]$ModName = '',
+    [string]$DesktopDir = '',   # tests : où créer le raccourci
+    [switch]$NoSideEffects      # tests : ni extensions ni ouverture de VS Code
 )
 
 # ─────────────────────────────── À REMPLIR ───────────────────────────────
@@ -20,6 +27,19 @@ $Config = @{
     BootstrapUrl     = 'https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest/download/packwiz-installer-bootstrap.jar'
     PrismReleaseApi  = 'https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest'
     MinFreeGB        = 4
+    MinFreeDevGB     = 8
+    RepoUrl          = 'https://github.com/enerico123/minecraft_coop_modding.git'
+    GitReleaseApi    = 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+    JdkApi           = 'https://api.adoptium.net/v3/assets/latest/21/hotspot?architecture=x64&image_type=jdk&os=windows'
+    GoApi            = 'https://go.dev/dl/?mode=json'
+    VSCodeUrl        = 'https://update.code.visualstudio.com/latest/win32-x64-user/stable'
+    Dev              = $false
+    RepoPath         = $RepoPath
+    GitHubUser       = $GitHubUser
+    GitHubEmail      = $GitHubEmail
+    ModName          = $ModName
+    DesktopDir       = $DesktopDir
+    NoSideEffects    = [bool]$NoSideEffects
     PrismDataDir     = $PrismDataDir
     LogFile          = Join-Path $env:LOCALAPPDATA ('CoopModding\logs\installation-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
 }
@@ -32,6 +52,21 @@ $StepNames = @(
     'Mise à jour automatique des mods'
     'Serveur dans la liste multijoueur'
 )
+$DevStepNames = @('Git', 'Java 21 (JDK)', 'Go', 'packwiz', 'VS Code', 'Identité Git', 'Récupération du projet', 'Ta branche',
+    'Instance de test « Cop-Mod - TEST »', 'Extensions VS Code', 'Première compilation (long)', 'Raccourci sur le Bureau')
+
+# Renvoie un message d'erreur, ou rien si le formulaire du mode Développeur est correct.
+function Test-DevForm([string]$Path, [string]$User, [string]$Email, [string]$Mod) {
+    if ($Path -notmatch '^[A-Za-z]:\\.+') { return "Dossier : donne un chemin complet, par exemple C:\minecraft_coop_modding." }
+    if ($Path -match 'OneDrive') { return 'Dossier : pas dans OneDrive. La synchronisation bloque des fichiers et abîme Git et Gradle.' }
+    if ($Path -match '\\Program Files') { return "Dossier : pas dans Program Files. Windows y interdit l'écriture sans droits administrateur." }
+    if ($Path -match '\s') { return 'Dossier : pas d''espaces dans le chemin. Certains outils de modding plantent dessus.' }
+    if ($Path -match '[^\x20-\x7E]') { return 'Dossier : pas d''accents ni de caractères spéciaux. Certains outils de modding plantent dessus.' }
+    if ($Path.Substring(2) -match '[<>:"|?*&^%!()]') { return 'Dossier : le chemin contient un caractère interdit.' }
+    if ($User -notmatch '^[A-Za-z0-9][A-Za-z0-9-]{0,38}$') { return 'Pseudo GitHub : lettres, chiffres et tirets uniquement.' }
+    if ($Email -notmatch '^[^@\s"]+@[^@\s"]+\.[^@\s"]+$') { return 'Email : adresse invalide.' }
+    if ($Mod -cnotmatch '^[a-z0-9][a-z0-9_-]{0,39}$') { return 'Nom du mod : minuscules, chiffres, - ou _ uniquement, sans espace ni accent (ex. pluie-de-diamants).' }
+}
 
 # ═════════════════════════════ Travail d'installation ═════════════════════════════
 # Tourne dans un fil séparé pour que la fenêtre reste réactive ; communique par $Sync.Queue.
@@ -379,21 +414,384 @@ $Worker = {
         Write-Log 'Liste des serveurs créée.'
     }
 
+    # ══ Mode Développeur ══
+    # Lance un programme en ligne de commande et récupère sa sortie (sans fenêtre).
+    function Invoke-Tool([string]$File, [string[]]$Arguments) {
+        $info = New-Object Diagnostics.ProcessStartInfo
+        $info.FileName = $File
+        $info.Arguments = ($Arguments | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($info)
+        $out = $process.StandardOutput.ReadToEndAsync()
+        $err = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        return @{ Code = $process.ExitCode; Out = $out.Result.Trim(); Err = $err.Result.Trim() }
+    }
+
+    # Relit le PATH de Windows : les programmes fraîchement installés deviennent visibles.
+    function Update-SessionPath {
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+    }
+
+    function Find-Program([string]$Command, [string[]]$Paths) {
+        foreach ($path in $Paths) { if (Test-Path -LiteralPath $path) { return $path } }
+        $found = Get-Command $Command -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($found) { return $found.Source }
+        return $null
+    }
+
+    function Find-Git {
+        Find-Program 'git.exe' @("$env:ProgramFiles\Git\cmd\git.exe", "$env:LOCALAPPDATA\Programs\Git\cmd\git.exe")
+    }
+    function Find-Go { Find-Program 'go.exe' @("$env:ProgramFiles\Go\bin\go.exe") }
+    function Find-VSCode {
+        Find-Program 'code.cmd' @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd", "$env:ProgramFiles\Microsoft VS Code\bin\code.cmd")
+    }
+
+    # Il faut le JDK (avec javac), en version 21 : un simple « Java pour jouer » ne suffit pas.
+    function Find-Jdk21 {
+        $candidates = @()
+        $home21 = [Environment]::GetEnvironmentVariable('JAVA_HOME', 'Machine')
+        if ($home21) { $candidates += Join-Path $home21 'bin\javac.exe' }
+        foreach ($vendor in 'Eclipse Adoptium', 'Amazon Corretto', 'Java', 'Microsoft', 'Zulu', 'BellSoft') {
+            $candidates += Get-ChildItem "$env:ProgramFiles\$vendor\*\bin\javac.exe" -ErrorAction SilentlyContinue | ForEach-Object FullName
+        }
+        $candidates += Get-Command javac.exe -ErrorAction SilentlyContinue | ForEach-Object Source
+        foreach ($javac in $candidates) {
+            if (-not (Test-Path -LiteralPath $javac)) { continue }
+            $result = Invoke-Tool $javac @('-version')
+            if ("$($result.Out) $($result.Err)" -match 'javac 21[\.\s]|javac 21$') { return $javac }
+        }
+        return $null
+    }
+
+    function Start-Setup([string]$Path, [string]$Arguments, [bool]$Admin) {
+        $options = @{ FilePath = $Path; ArgumentList = $Arguments; PassThru = $true; Wait = $true }
+        if ($Path -like '*.msi') {
+            $options.FilePath = 'msiexec.exe'
+            $options.ArgumentList = "/i `"$Path`" /qn /norestart $Arguments"
+        }
+        if ($Admin) {
+            $options.Verb = 'RunAs'
+            Write-Log "Windows va demander l'autorisation administrateur : réponds « Oui »."
+        }
+        try { $process = Start-Process @options }
+        catch { throw "Installation annulée (autorisation administrateur refusée ?). Relance et réponds « Oui ». ($($_.Exception.Message))" }
+        if ($process.ExitCode -notin 0, 3010) { throw "L'installation a échoué (code $($process.ExitCode))." }
+    }
+
+    function Test-Signature([string]$Path) {
+        if ((Get-AuthenticodeSignature -LiteralPath $Path).Status -ne 'Valid') {
+            Remove-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+            throw 'Le fichier téléchargé n''a pas de signature valide : installation refusée.'
+        }
+    }
+
+    # Installe un outil s'il manque : avec winget s'il existe, sinon depuis le site officiel.
+    function Install-Tool([int]$Step, [string]$Name, [string]$WingetId, [scriptblock]$Find, [scriptblock]$Direct) {
+        $script:current = $Step; Set-Step $Step 'run'
+        $path = & $Find
+        if ($path) { Write-Log "$Name : $path"; Set-Step $Step 'ok' 'déjà installé'; return $path }
+
+        Set-Step $Step 'run' 'installation...'
+        $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+        if ($winget) {
+            Write-Log "$Name : installation avec winget..."
+            $result = Invoke-Tool $winget.Source @('install', '--id', $WingetId, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+            Update-SessionPath
+            $path = & $Find
+            if (-not $path) { Write-Log "winget n'a pas réussi (code $($result.Code)) : téléchargement direct." }
+        }
+        if (-not $path) {
+            & $Direct | Out-Null
+            Update-SessionPath
+            $path = & $Find
+        }
+        if (-not $path) { throw "$Name a été installé mais reste introuvable. Redémarre le PC puis relance l'installeur." }
+        Write-Log "$Name : $path"
+        Set-Step $Step 'ok' 'installé'
+        return $path
+    }
+
+    function Add-UserPath([string]$Folder) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        try {
+            # Lecture sans développer les %VARIABLES%, pour ne pas abîmer le PATH existant.
+            $value = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+            $all = "$value;$([Environment]::GetEnvironmentVariable('Path', 'Machine'))" -split ';' |
+                ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') }
+            if ($all -contains $Folder.TrimEnd('\')) { return }
+            $key.SetValue('Path', (($value.TrimEnd(';'), $Folder | Where-Object { $_ }) -join ';'), 'ExpandString')
+            Write-Log "Ajouté au PATH : $Folder"
+        } finally { $key.Close() }
+        [Environment]::SetEnvironmentVariable('CoopModdingRefresh', $null, 'User')   # prévient Windows du changement
+    }
+
+    function Invoke-Git([string]$Git, [string[]]$Arguments, [switch]$AllowFailure) {
+        $result = Invoke-Tool $Git $Arguments
+        Write-Log "git $($Arguments -join ' ')  (code $($result.Code))"
+        if ($result.Code -ne 0 -and -not $AllowFailure) { throw "Git a échoué : $($result.Err)" }
+        return $result
+    }
+
+    function Install-DevTools {
+        $git = Install-Tool 6 'Git' 'Git.Git' ${function:Find-Git} {
+            $release = Invoke-RestMethod -Uri $Config.GitReleaseApi -Headers $UserAgent -TimeoutSec 60
+            $asset = $release.assets | Where-Object { $_.name -match '^Git-.+-64-bit\.exe$' } | Select-Object -First 1
+            if (-not $asset) { throw 'Installeur de Git introuvable. Installe-le depuis git-scm.com puis relance.' }
+            $setup = Join-Path $env:TEMP $asset.name
+            Get-Download $asset.browser_download_url $setup ($asset.digest -replace '^sha256:', '')
+            Start-Setup $setup '/VERYSILENT /NORESTART /NOCANCEL /SP-' $true
+        }
+
+        $script:Javac = (Install-Tool 7 'JDK 21' 'EclipseAdoptium.Temurin.21.JDK' ${function:Find-Jdk21} {
+            $assets = Invoke-RestMethod -Uri $Config.JdkApi -Headers $UserAgent -TimeoutSec 60
+            $package = @($assets)[0].binary.installer
+            $setup = Join-Path $env:TEMP $package.name
+            Get-Download $package.link $setup $package.checksum
+            Start-Setup $setup 'ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome' $true
+        })
+
+        $go = Install-Tool 8 'Go' 'GoLang.Go' ${function:Find-Go} {
+            $versions = Invoke-RestMethod -Uri $Config.GoApi -Headers $UserAgent -TimeoutSec 60
+            $file = @($versions)[0].files | Where-Object { $_.os -eq 'windows' -and $_.arch -eq 'amd64' -and $_.kind -eq 'installer' } | Select-Object -First 1
+            $setup = Join-Path $env:TEMP $file.filename
+            Get-Download "https://go.dev/dl/$($file.filename)" $setup $file.sha256
+            Start-Setup $setup '' $true
+        }
+
+        $script:current = 9; Set-Step 9 'run'
+        $goBin = Join-Path $env:USERPROFILE 'go\bin'
+        if (Test-Path -LiteralPath (Join-Path $goBin 'packwiz.exe')) {
+            Set-Step 9 'ok' 'déjà installé'
+        } else {
+            Set-Step 9 'run' 'compilation, quelques minutes...'
+            $result = Invoke-Tool $go @('install', 'github.com/packwiz/packwiz@latest')
+            if ($result.Code -ne 0) { throw "L'installation de packwiz a échoué : $($result.Err)" }
+            Set-Step 9 'ok' 'installé'
+        }
+        Add-UserPath $goBin
+
+        [void](Install-Tool 10 'VS Code' 'Microsoft.VisualStudioCode' ${function:Find-VSCode} {
+            $setup = Join-Path $env:TEMP 'VSCodeUserSetup.exe'
+            Get-Download $Config.VSCodeUrl $setup
+            Test-Signature $setup
+            Start-Setup $setup '/VERYSILENT /NORESTART /MERGETASKS=!runcode,addtopath,addcontextmenufiles,addcontextmenufolders' $false
+        })
+        return $git
+    }
+
+    function Set-GitIdentity([string]$Git) {
+        $script:current = 11; Set-Step 11 'run'
+        $kept = $false
+        foreach ($pair in @(@('user.name', $Config.GitHubUser), @('user.email', $Config.GitHubEmail))) {
+            $existing = (Invoke-Git $Git @('config', '--global', '--get', $pair[0]) -AllowFailure).Out
+            if ($existing) { $kept = $true; Write-Log "$($pair[0]) déjà réglé : conservé." }
+            else { [void](Invoke-Git $Git @('config', '--global', $pair[0], $pair[1])) }
+        }
+        Set-Step 11 'ok' $(if ($kept) { 'réglages existants conservés' } else { 'enregistrée' })
+    }
+
+    function Get-Repository([string]$Git) {
+        $script:current = 12; Set-Step 12 'run'
+        $repo = $Config.RepoPath
+        if (Test-Path -LiteralPath (Join-Path $repo '.git')) {
+            $origin = (Invoke-Git $Git @('-C', $repo, 'remote', 'get-url', 'origin') -AllowFailure).Out
+            if ($origin -notmatch 'enerico123/minecraft_coop_modding') { throw "Le dossier $repo contient un autre projet Git. Choisis un autre dossier." }
+            if ((Invoke-Git $Git @('-C', $repo, 'rev-parse', '--verify', 'HEAD') -AllowFailure).Code -ne 0) {
+                throw "La copie du projet dans $repo est incomplète. Supprime ce dossier puis relance."
+            }
+            if ((Invoke-Git $Git @('-C', $repo, 'fetch', 'origin') -AllowFailure).Code -ne 0) { Write-Log 'Mise à jour impossible pour le moment (on continue).' }
+            Set-Step 12 'ok' 'déjà présent'
+            return
+        }
+        if ((Test-Path -LiteralPath $repo) -and (Get-ChildItem -LiteralPath $repo -Force | Select-Object -First 1)) {
+            throw "Le dossier $repo n'est pas vide. Choisis un dossier vide ou qui n'existe pas encore."
+        }
+        # Copie à côté puis renommage : une coupure ne laisse pas un projet à moitié téléchargé.
+        $temp = "$repo.clonage"
+        if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+        Set-Step 12 'run' 'téléchargement...'
+        [void](Invoke-Git $Git @('clone', $Config.RepoUrl, $temp))
+        if (Test-Path -LiteralPath $repo) { Remove-Item -LiteralPath $repo -Force }
+        Move-Item -LiteralPath $temp -Destination $repo
+        Set-Step 12 'ok' $repo
+    }
+
+    function New-ModBranch([string]$Git) {
+        $script:current = 13; Set-Step 13 'run'
+        $repo = $Config.RepoPath
+        $branch = '{0}/{1}' -f $Config.GitHubUser.ToLower(), $Config.ModName
+        function Test-Ref([string]$Ref) { (Invoke-Git $Git @('-C', $repo, 'show-ref', '--verify', '--quiet', $Ref) -AllowFailure).Code -eq 0 }
+
+        if ((Invoke-Git $Git @('-C', $repo, 'rev-parse', '--abbrev-ref', 'HEAD')).Out -eq $branch) {
+            Set-Step 13 'ok' "$branch (déjà dessus)"
+            return
+        }
+        if ((Invoke-Git $Git @('-C', $repo, 'status', '--porcelain', '--untracked-files=no')).Out) {
+            Write-Log "Tu as des modifications en cours : la branche $branch n'a pas été créée, rien n'a été touché."
+            Set-Step 13 'warn' 'modifications en cours, branche inchangée'
+            return
+        }
+        if (Test-Ref "refs/heads/$branch") { $arguments = @('checkout', $branch) }
+        elseif (Test-Ref "refs/remotes/origin/$branch") { $arguments = @('checkout', '-b', $branch, '--track', "origin/$branch") }
+        else { $arguments = @('checkout', '-b', $branch, '--no-track', 'origin/main') }
+        [void](Invoke-Git $Git (@('-C', $repo) + $arguments))
+        Set-Step 13 'ok' $branch
+    }
+
+    # Instance de test : copie de l'instance joueur, sans mise à jour automatique, avec kubejs relié au projet.
+    function New-TestInstance([string]$InstancesDir, [string]$DataDir) {
+        $script:current = 14; Set-Step 14 'run'
+        if (Get-Process prismlauncher -ErrorAction SilentlyContinue) {
+            Set-Step 14 'run' 'ferme Prism Launcher pour continuer !'
+            while (Get-Process prismlauncher -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }
+        }
+        Set-Step 14 'run' 'téléchargement des mods...'
+        $player = Join-Path $InstancesDir $Config.InstanceName
+        $test = Join-Path $InstancesDir "$($Config.InstanceName) - TEST"
+        $minecraft = Get-MinecraftDir $test
+        New-Item -ItemType Directory -Force -Path $minecraft | Out-Null
+
+        Copy-Item -LiteralPath (Join-Path $player 'mmc-pack.json') -Destination $test -Force
+        $cfg = Join-Path $test 'instance.cfg'
+        if (-not (Test-Path -LiteralPath $cfg)) { Copy-Item -LiteralPath (Join-Path $player 'instance.cfg') -Destination $cfg }
+        Set-IniValues $cfg ([ordered]@{ name = "$($Config.InstanceName) - TEST"; OverrideCommands = 'false'; PreLaunchCommand = '' })
+        Set-InstanceIcon $DataDir $test
+        $servers = Join-Path (Get-MinecraftDir $player) 'servers.dat'
+        if ((Test-Path -LiteralPath $servers) -and -not (Test-Path -LiteralPath (Join-Path $minecraft 'servers.dat'))) {
+            Copy-Item -LiteralPath $servers -Destination $minecraft
+        }
+
+        # Les mods sont téléchargés dans un dossier à part puis copiés : packwiz n'écrit jamais
+        # à travers le lien vers le projet, il ne peut donc pas écraser ton travail.
+        $packDir = Join-Path $env:LOCALAPPDATA 'CoopModding\pack'
+        New-Item -ItemType Directory -Force -Path $packDir | Out-Null
+        Install-Bootstrap $packDir
+        $java = Join-Path (Split-Path $script:Javac) 'java.exe'
+        Push-Location -LiteralPath $packDir
+        try {
+            $ErrorActionPreference = 'Continue'
+            & $java -jar packwiz-installer-bootstrap.jar -g -s client $Config.PackUrl 2>&1 | ForEach-Object { Write-Log "  $_" }
+            $code = $LASTEXITCODE
+        } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
+        if ($code -ne 0) { throw "Le téléchargement des mods de l'instance de test a échoué (voir le journal)." }
+
+        $mods = Join-Path $minecraft 'mods'
+        New-Item -ItemType Directory -Force -Path $mods | Out-Null
+        $list = Join-Path $test 'mods-installeur.txt'
+        $previous = @(if (Test-Path -LiteralPath $list) { Get-Content -LiteralPath $list -Encoding UTF8 })
+        $wanted = @(Get-ChildItem -LiteralPath (Join-Path $packDir 'mods') -Filter *.jar)
+        # On ne retire que les anciens mods posés par l'installeur : tes propres jars restent.
+        foreach ($name in $previous) {
+            if ($wanted.Name -notcontains $name) { Remove-Item -LiteralPath (Join-Path $mods $name) -ErrorAction SilentlyContinue }
+        }
+        foreach ($jar in $wanted) { Copy-Item -LiteralPath $jar.FullName -Destination $mods -Force }
+        Save-Text $list ($wanted.Name -join "`r`n")
+
+        $link = Join-Path $minecraft 'kubejs'
+        $target = Join-Path $Config.RepoPath 'kubejs'
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        $item = Get-Item -LiteralPath $link -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            if ("$($item.Target)".TrimEnd('\') -ne $target) {
+                Write-Log "kubejs est déjà relié à $($item.Target) : lien conservé."
+                Set-Step 14 'warn' 'kubejs relié à un autre dossier'
+                return
+            }
+        } else {
+            if ($item) { Rename-Item -LiteralPath $link -NewName ('kubejs.sauvegarde-{0:yyyyMMdd-HHmmss}' -f (Get-Date)) }
+            New-Item -ItemType Junction -Path $link -Target $target | Out-Null
+            Write-Log "Lien créé : $link -> $target"
+        }
+        Set-Step 14 'ok' "$($wanted.Count) mods, kubejs relié au projet"
+    }
+
+    function Install-Extensions {
+        $script:current = 15; Set-Step 15 'run'
+        if ($Config.NoSideEffects) { Set-Step 15 'ok' 'ignoré (test)'; return }
+        $code = Find-VSCode
+        $failed = @()
+        foreach ($extension in 'vscjava.vscode-java-pack', 'tamasfe.even-better-toml') {
+            try {
+                $ErrorActionPreference = 'Continue'
+                & $code --install-extension $extension 2>&1 | ForEach-Object { Write-Log "  $_" }
+                if ($LASTEXITCODE -ne 0) { $failed += $extension }
+            } finally { $ErrorActionPreference = 'Stop' }
+        }
+        if ($failed) { Set-Step 15 'warn' "à installer à la main : $($failed -join ', ')" }
+        else { Set-Step 15 'ok' 'Java et TOML' }
+    }
+
+    # Compile un mod existant pour télécharger les dépendances maintenant plutôt qu'au premier essai.
+    function Invoke-GradleWarmup {
+        $script:current = 16; Set-Step 16 'run'
+        $sources = Join-Path $Config.RepoPath 'sources'
+        $project = @('enerico_ko') + @(Get-ChildItem -LiteralPath $sources -Directory -ErrorAction SilentlyContinue | ForEach-Object Name) |
+            ForEach-Object { Join-Path $sources $_ } |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_ 'gradlew.bat') } | Select-Object -First 1
+        if (-not $project) { Set-Step 16 'warn' 'aucun mod Java à compiler'; return }
+
+        Set-Step 16 'run' 'environ 1 Go à télécharger, 5 à 15 minutes. C''est normal.'
+        $env:JAVA_HOME = Split-Path (Split-Path $script:Javac)
+        Push-Location -LiteralPath $project
+        try {
+            $ErrorActionPreference = 'Continue'
+            & .\gradlew.bat build --no-daemon --console=plain 2>&1 | ForEach-Object { Write-Log "  $_" }
+            $code = $LASTEXITCODE
+        } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
+        if ($code -eq 0) { Set-Step 16 'ok' 'dépendances téléchargées' }
+        else { Set-Step 16 'warn' 'échec, sans gravité : elle se refera à ta première compilation' }
+    }
+
+    function Get-CodeExe {
+        $cmd = Find-VSCode
+        if (-not $cmd) { return $null }
+        $exe = Join-Path (Split-Path (Split-Path $cmd)) 'Code.exe'
+        if (Test-Path -LiteralPath $exe) { return $exe }
+        return $null
+    }
+
+    function New-ProjectShortcut {
+        $script:current = 17; Set-Step 17 'run'
+        $exe = Get-CodeExe
+        if (-not $exe) { Set-Step 17 'warn' 'VS Code introuvable'; return }
+        $desktop = if ($Config.DesktopDir) { $Config.DesktopDir } else { [Environment]::GetFolderPath('Desktop') }
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop "$($Config.InstanceName) - Projet.lnk"))
+        $shortcut.TargetPath = $exe
+        $shortcut.Arguments = "`"$($Config.RepoPath)`""
+        $shortcut.WorkingDirectory = $Config.RepoPath
+        $shortcut.Save()
+        Set-Step 17 'ok' "« $($Config.InstanceName) - Projet »"
+    }
+
+    function Open-Project {
+        $exe = Get-CodeExe
+        if ($Config.NoSideEffects -or -not $exe) { return }
+        Update-SessionPath   # le terminal de VS Code trouvera git, go et packwiz
+        Start-Process -FilePath $exe -ArgumentList "`"$($Config.RepoPath)`"", "`"$(Join-Path $Config.RepoPath 'README.md')`""
+        Write-Log 'VS Code ouvert sur le projet.'
+    }
+
     # ── Déroulement ──
-    $current = 0
+    $script:current = 0
     try {
         New-Item -ItemType Directory -Force -Path (Split-Path $Config.LogFile) | Out-Null
         Write-Log "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)"
 
-        $current = 0; Set-Step 0 'run'
+        $script:current = 0; Set-Step 0 'run'
         try { Invoke-WebRequest -Uri $Config.PackUrl -UseBasicParsing -Headers $UserAgent -TimeoutSec 30 | Out-Null }
         catch { throw "Pas de connexion à GitHub. Vérifie ta connexion internet puis relance. ($($_.Exception.Message))" }
         $drive = New-Object IO.DriveInfo([IO.Path]::GetPathRoot($env:APPDATA))
         $free = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
-        if ($free -lt $Config.MinFreeGB) { throw "Pas assez de place sur $($drive.Name) : $free Go libres, il en faut $($Config.MinFreeGB)." }
+        $needed = if ($Config.Dev) { $Config.MinFreeDevGB } else { $Config.MinFreeGB }
+        if ($free -lt $needed) { throw "Pas assez de place sur $($drive.Name) : $free Go libres, il en faut $needed." }
         Set-Step 0 'ok' "$free Go libres"
 
-        $current = 1; Set-Step 1 'run'
+        $script:current = 1; Set-Step 1 'run'
         $exe = Find-Prism
         if ($exe) { Set-Step 1 'ok' 'déjà installé' }
         else {
@@ -404,7 +802,7 @@ $Worker = {
         Write-Log "Prism : $exe"
         $Sync.PrismExe = $exe
 
-        $current = 2; Set-Step 2 'run'
+        $script:current = 2; Set-Step 2 'run'
         if (Get-Process prismlauncher -ErrorAction SilentlyContinue) {
             Set-Step 2 'run' 'ferme Prism Launcher pour continuer !'
             Write-Log 'En attente de la fermeture de Prism Launcher...'
@@ -412,7 +810,7 @@ $Worker = {
         }
         Set-Step 2 'ok' 'fermé'
 
-        $current = 3; Set-Step 3 'run'
+        $script:current = 3; Set-Step 3 'run'
         $dataDir = Get-PrismDataDir $exe
         New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
         Write-Log "Données de Prism : $dataDir"
@@ -422,12 +820,12 @@ $Worker = {
         Set-InstanceIcon $dataDir $instance
         Set-Step 3 'ok' $result
 
-        $current = 4; Set-Step 4 'run'
+        $script:current = 4; Set-Step 4 'run'
         $minecraft = Get-MinecraftDir $instance
         Install-Bootstrap $minecraft
         Set-Step 4 'ok' 'les mods se mettront à jour à chaque lancement'
 
-        $current = 5; Set-Step 5 'run'
+        $script:current = 5; Set-Step 5 'run'
         if ($Config.ServerAddress) {
             Set-ServerList $minecraft
             Set-Step 5 'ok' 'ajouté'
@@ -436,13 +834,25 @@ $Worker = {
             Set-Step 5 'warn' 'adresse non renseignée'
         }
 
+        if ($Config.Dev) {
+            $git = Install-DevTools
+            Set-GitIdentity $git
+            Get-Repository $git
+            New-ModBranch $git
+            New-TestInstance (Get-InstancesDir $dataDir) $dataDir
+            Install-Extensions
+            Invoke-GradleWarmup
+            New-ProjectShortcut
+            Open-Project
+        }
+
         Write-Log 'Installation terminée.'
         $Sync.Queue.Enqueue(@{ Type = 'done'; Success = $true })
     } catch {
         $message = $_.Exception.Message
         Write-Log "ERREUR : $message"
         Write-Log $_.ScriptStackTrace
-        Set-Step $current 'error'
+        Set-Step $script:current 'error'
         $Sync.Queue.Enqueue(@{ Type = 'done'; Success = $false; Message = $message })
     }
 }
@@ -450,6 +860,12 @@ $Worker = {
 $Sync = [hashtable]::Synchronized(@{ Queue = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); PrismExe = '' })
 
 if ($Headless) {
+    if ($Dev) {
+        $problem = Test-DevForm $RepoPath $GitHubUser $GitHubEmail $ModName
+        if ($problem) { Write-Host $problem; exit 1 }
+        $Config.Dev = $true
+        $StepNames += $DevStepNames
+    }
     & $Worker $Sync $Config
     $failed = $false
     while ($Sync.Queue.Count) {
@@ -468,7 +884,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 [xml]$Xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Coop Modding — Installeur" Width="720" Height="600" ResizeMode="CanMinimize"
+        Title="Coop Modding — Installeur" Width="720" Height="660" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Background="#14161B" Foreground="#E8EAF0"
         FontFamily="Segoe UI" FontSize="14">
   <Window.Resources>
@@ -498,6 +914,13 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
         </Setter.Value>
       </Setter>
     </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#0D0F13"/>
+      <Setter Property="Foreground" Value="#E8EAF0"/>
+      <Setter Property="CaretBrush" Value="#E8EAF0"/>
+      <Setter Property="BorderBrush" Value="#333949"/>
+      <Setter Property="Padding" Value="8,7"/>
+    </Style>
   </Window.Resources>
   <Grid Margin="32">
     <StackPanel x:Name="PageHome">
@@ -509,13 +932,40 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
           <TextBlock Text="Installe tout pour rejoindre le serveur" Foreground="#C7D2FE" HorizontalAlignment="Center" Margin="0,6,0,0"/>
         </StackPanel>
       </Button>
-      <Button x:Name="ButtonDev" Height="130" IsEnabled="False">
+      <Button x:Name="ButtonDev" Height="130">
         <StackPanel>
           <TextBlock Text="🛠️  Jouer + Développer" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-          <TextBlock Text="Pour créer des mods (bientôt disponible)" Foreground="#9AA1B2" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+          <TextBlock Text="Tout pour jouer, plus les outils pour créer des mods" Foreground="#9AA1B2" HorizontalAlignment="Center" Margin="0,6,0,0"/>
         </StackPanel>
       </Button>
     </StackPanel>
+
+    <Grid x:Name="PageDev" Visibility="Collapsed">
+      <StackPanel>
+        <TextBlock Text="🛠️  Jouer + Développer" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,18"/>
+        <TextBlock Text="Dossier du projet"/>
+        <Grid Margin="0,6,0,14">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="FieldPath"/>
+          <Button x:Name="ButtonBrowse" Grid.Column="1" Content="Parcourir..." Padding="14,6" Margin="10,0,0,0"/>
+        </Grid>
+        <TextBlock Text="Pseudo GitHub"/>
+        <TextBox x:Name="FieldUser" Margin="0,6,0,14"/>
+        <TextBlock Text="Email de ton compte GitHub"/>
+        <TextBox x:Name="FieldEmail" Margin="0,6,0,14"/>
+        <TextBlock Text="Nom de ton premier mod"/>
+        <TextBox x:Name="FieldMod" Margin="0,6,0,4"/>
+        <TextBlock Text="Ta branche s'appellera pseudo/nom-du-mod. Exemple de nom : pluie-de-diamants" Foreground="#9AA1B2" FontSize="12"/>
+        <TextBlock x:Name="FormError" Foreground="#FF8A80" TextWrapping="Wrap" Margin="0,14,0,0"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+        <Button x:Name="ButtonBack" Content="Retour" Margin="0,0,10,0"/>
+        <Button x:Name="ButtonStartDev" Content="Installer" Background="#1F3A8A"/>
+      </StackPanel>
+    </Grid>
 
     <Grid x:Name="PageProgress" Visibility="Collapsed">
       <Grid.RowDefinitions>
@@ -527,7 +977,9 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       </Grid.RowDefinitions>
       <TextBlock x:Name="ProgressTitle" Text="Installation en cours..." FontSize="22" FontWeight="SemiBold"/>
       <ProgressBar x:Name="Bar" Grid.Row="1" Height="8" Margin="0,14" Foreground="#5B8CFF" Background="#232732" BorderThickness="0"/>
-      <StackPanel x:Name="StepList" Grid.Row="2" Margin="0,0,0,12"/>
+      <ScrollViewer Grid.Row="2" MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12">
+        <StackPanel x:Name="StepList"/>
+      </ScrollViewer>
       <TextBox x:Name="LogBox" Grid.Row="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                Background="#0D0F13" Foreground="#9AA1B2" BorderBrush="#232732" FontFamily="Consolas" FontSize="11.5" Padding="8"/>
       <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
@@ -555,14 +1007,16 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 $Window = [Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $Xaml))
 $Ui = @{}
 foreach ($name in 'PageHome', 'PageProgress', 'PageEnd', 'ButtonPlay', 'ProgressTitle', 'Bar', 'StepList', 'LogBox',
-                  'ButtonLog', 'ButtonRetry', 'ButtonNext', 'TodoList', 'ButtonClose', 'ButtonPrism') {
+                  'ButtonLog', 'ButtonRetry', 'ButtonNext', 'TodoList', 'ButtonClose', 'ButtonPrism', 'PageDev', 'ButtonDev',
+                  'FieldPath', 'FieldUser', 'FieldEmail', 'FieldMod', 'FormError', 'ButtonBrowse', 'ButtonBack', 'ButtonStartDev') {
     $Ui[$name] = $Window.FindName($name)
 }
 $Brush = New-Object Windows.Media.BrushConverter
-$State = @{ Job = $null; Rows = @(); Done = 0 }
+$State = @{ Job = $null; Rows = @(); Done = 0; Names = $StepNames }
+$Ui.FieldPath.Text = $Config.RepoPath
 
 function Show-Page([string]$Name) {
-    foreach ($page in 'PageHome', 'PageProgress', 'PageEnd') {
+    foreach ($page in 'PageHome', 'PageDev', 'PageProgress', 'PageEnd') {
         $Ui[$page].Visibility = if ($page -eq $Name) { 'Visible' } else { 'Collapsed' }
     }
 }
@@ -583,13 +1037,14 @@ function Start-Install {
     $Ui.ProgressTitle.Text = 'Installation en cours...'
     $Ui.LogBox.Clear()
     $Ui.StepList.Children.Clear()
-    $State.Rows = @(foreach ($step in $StepNames) {
+    $State.Names = if ($Config.Dev) { $StepNames + $DevStepNames } else { $StepNames }
+    $State.Rows = @(foreach ($step in $State.Names) {
         $row = New-Line "⬜  $step" '#6B7285'
         [void]$Ui.StepList.Children.Add($row)
         $row
     })
     $State.Done = 0
-    $Ui.Bar.Maximum = $StepNames.Count
+    $Ui.Bar.Maximum = $State.Names.Count
     $Ui.Bar.Value = 0
 
     $job = [PowerShell]::Create()
@@ -610,10 +1065,11 @@ $Timer.Add_Tick({
         } elseif ($message.Type -eq 'step') {
             $row = $State.Rows[$message.Index]
             $icon = $Icons[$message.State]
-            $text = "$($icon[0])  $($StepNames[$message.Index])"
+            $text = "$($icon[0])  $($State.Names[$message.Index])"
             if ($message.Detail) { $text += "  —  $($message.Detail)" }
             $row.Text = $text
             $row.Foreground = $Brush.ConvertFromString($icon[1])
+            $row.BringIntoView()
             if ($message.State -in 'ok', 'warn') { $State.Done++; $Ui.Bar.Value = $State.Done }
         } elseif ($message.Type -eq 'done') {
             $State.Job.Shell.Dispose()
@@ -633,7 +1089,37 @@ $Timer.Add_Tick({
 })
 $Timer.Start()
 
-$Ui.ButtonPlay.Add_Click({ Start-Install })
+$Ui.ButtonPlay.Add_Click({ $Config.Dev = $false; Start-Install })
+$Ui.ButtonDev.Add_Click({ Show-Page 'PageDev' })
+$Ui.ButtonBack.Add_Click({ Show-Page 'PageHome' })
+$Ui.ButtonBrowse.Add_Click({
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object Windows.Forms.FolderBrowserDialog
+    $dialog.Description = 'Choisis où mettre le projet'
+    if ($dialog.ShowDialog() -ne 'OK') { return }
+    $chosen = $dialog.SelectedPath
+    # Un dossier déjà rempli qui n'est pas le projet : on crée le projet à l'intérieur.
+    if (-not (Test-Path -LiteralPath (Join-Path $chosen '.git')) -and (Get-ChildItem -LiteralPath $chosen -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+        $chosen = Join-Path $chosen 'minecraft_coop_modding'
+    }
+    $Ui.FieldPath.Text = $chosen
+})
+$Ui.ButtonStartDev.Add_Click({
+    $path = $Ui.FieldPath.Text.Trim()
+    if ($path.Length -gt 3) { $path = $path.TrimEnd('\') }
+    $user = $Ui.FieldUser.Text.Trim()
+    $email = $Ui.FieldEmail.Text.Trim()
+    $mod = $Ui.FieldMod.Text.Trim().ToLower()
+    $problem = Test-DevForm $path $user $email $mod
+    $Ui.FormError.Text = $problem
+    if ($problem) { return }
+    $Config.Dev = $true
+    $Config.RepoPath = $path
+    $Config.GitHubUser = $user
+    $Config.GitHubEmail = $email
+    $Config.ModName = $mod
+    Start-Install
+})
 $Ui.ButtonRetry.Add_Click({ Start-Install })
 $Ui.ButtonLog.Add_Click({ if (Test-Path -LiteralPath $Config.LogFile) { Start-Process notepad.exe "`"$($Config.LogFile)`"" } })
 $Ui.ButtonNext.Add_Click({
@@ -643,6 +1129,12 @@ $Ui.ButtonNext.Add_Click({
         'Lance l''instance « Cop-Mod » : les mods se téléchargent tout seuls, puis Multijoueur.'
     )
     if (-not $Config.ServerAddress) { $todo += 'Multijoueur → Ajouter un serveur : demande l''adresse à Enric.' }
+    if ($Config.Dev) {
+        $todo += "Donne ton pseudo GitHub ($($Config.GitHubUser)) à Enric, puis accepte son invitation (mail ou github.com/notifications)."
+        $todo += 'Au premier « git push », une fenêtre s''ouvre : connecte-toi à GitHub.'
+        $todo += "Ton projet est dans $($Config.RepoPath) (raccourci sur le Bureau). Dans VS Code, réponds « Oui, je fais confiance aux auteurs »."
+        $todo += 'Avant d''ouvrir une Pull Request, teste dans l''instance « Cop-Mod - TEST ».'
+    }
     $Ui.TodoList.Children.Clear()
     $number = 1
     foreach ($item in $todo) {
