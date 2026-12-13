@@ -27,5 +27,6 @@ public class EnericoHorloge {
 
     public EnericoHorloge(IEventBus modBus) {
         ENTITIES.register(modBus);
+        ModSounds.register(modBus);
     }
 }

@@ -1,0 +1,8 @@
+{
+  "tac": {
+    "sounds": [ { "name": "enerico_horloge:tac", "attenuation_distance": 256 } ]
+  },
+  "tahhh": {
+    "sounds": [ { "name": "enerico_horloge:tahhh", "attenuation_distance": 256 } ]
+  }
+}

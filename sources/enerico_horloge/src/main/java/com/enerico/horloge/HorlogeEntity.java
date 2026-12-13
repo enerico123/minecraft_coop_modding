@@ -4,10 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -33,7 +30,7 @@ public class HorlogeEntity extends Entity {
     public static final int FIRST_BEAT_DELAY_TICKS = 20;
     public static final int BEAT_INTERVAL_TICKS = 50;
     public static final int TICKS_TO_TAHHH = FIRST_BEAT_DELAY_TICKS + (TOTAL_BEATS - 1) * BEAT_INTERVAL_TICKS;
-    public static final int HOLD_AFTER_TAHHH_TICKS = 100;
+    public static final int HOLD_AFTER_TAHHH_TICKS = 140; // laisse resonner tahhh.ogg (7 s)
     public static final int ASCEND_TICKS = 90;
 
     /** Portee sonore (en blocs). */
@@ -140,19 +137,12 @@ public class HorlogeEntity extends Entity {
         boolean isFinal = (next == TOTAL_BEATS);
         if (isFinal) {
             setPos(getX(), targetY, getZ());
-            playGlobalSound(server, SoundEvents.ANVIL_LAND.getLocation(), 1.0F, 0.40F);
-            playGlobalSound(server, SoundEvents.BELL_RESONATE.getLocation(), 1.0F, 0.45F);
-            playGlobalSound(server, SoundEvents.TRIDENT_THUNDER.value().getLocation(), 1.0F, 0.42F);
+            server.playSound(null, getX(), getY(), getZ(), ModSounds.TAHHH.get(), SoundSource.MASTER, 1.0F, 1.0F);
             nextPhase(Phase.HOLD);
         } else {
-            playGlobalSound(server, SoundEvents.ANVIL_LAND.getLocation(), 0.9F, 0.78F);
+            server.playSound(null, getX(), getY(), getZ(), ModSounds.TAC.get(), SoundSource.MASTER, 1.0F, 1.0F);
             nextBeatTicks = BEAT_INTERVAL_TICKS;
         }
-    }
-
-    private void playGlobalSound(ServerLevel server, ResourceLocation id, float volume, float pitch) {
-        SoundEvent sound = SoundEvent.createFixedRangeEvent(id, SOUND_RANGE);
-        server.playSound(null, getX(), getY(), getZ(), sound, SoundSource.MASTER, volume, pitch);
     }
 
     private void nextPhase(Phase next) {
