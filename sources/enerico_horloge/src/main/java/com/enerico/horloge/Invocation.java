@@ -44,6 +44,13 @@ public final class Invocation {
         return spawnClock(level, origin, yaw, List.of());
     }
 
+    /** Saute au prochain coup (/horloge skip). */
+    public static boolean skipActive() {
+        if (!isActive() || !(current.level() instanceof ServerLevel server)) return false;
+        current.skipToNext(server);
+        return true;
+    }
+
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (isActive()) return;
@@ -123,7 +130,7 @@ public final class Invocation {
             spawnY = Math.min(spawnY, HorlogeEntity.MAX_Y_BELOW_CLOUDS);
         }
         horloge.moveTo(origin.getX() + 0.5D, spawnY, origin.getZ() + 0.5D, yaw, 0.0F);
-        horloge.configure(targetY);
+        horloge.configure(spawnY, targetY);
         if (!level.addFreshEntity(horloge)) return false;
 
         current = horloge;

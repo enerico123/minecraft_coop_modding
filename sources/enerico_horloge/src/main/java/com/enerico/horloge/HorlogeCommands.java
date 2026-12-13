@@ -19,6 +19,7 @@ public final class HorlogeCommands {
                 Commands.literal("horloge")
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("start").executes(ctx -> start(ctx.getSource())))
+                        .then(Commands.literal("skip").executes(ctx -> skip(ctx.getSource())))
         );
     }
 
@@ -29,6 +30,15 @@ public final class HorlogeCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.literal("Horloge lancee manuellement."), true);
+        return 1;
+    }
+
+    private static int skip(CommandSourceStack source) {
+        if (!Invocation.skipActive()) {
+            source.sendFailure(Component.literal("Aucune horloge active."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Saut au prochain coup."), true);
         return 1;
     }
 }
