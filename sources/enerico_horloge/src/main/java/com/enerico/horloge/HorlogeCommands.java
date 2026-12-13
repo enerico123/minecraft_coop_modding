@@ -24,7 +24,7 @@ public final class HorlogeCommands {
 
     private static int start(CommandSourceStack source) {
         BlockPos origin = BlockPos.containing(source.getPosition());
-        if (!Invocation.startManual(source.getLevel(), origin)) {
+        if (!Invocation.startManual(source.getLevel(), origin, source.getRotation().y)) {
             source.sendFailure(Component.literal("Une horloge est deja active sur le serveur."));
             return 0;
         }

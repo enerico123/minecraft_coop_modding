@@ -3,14 +3,15 @@ package com.enerico.horloge;
 import java.util.List;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.LevelAccessor;
@@ -26,41 +27,29 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Invocation {
     private static final int SCAN_INTERVAL_TICKS = 4;
     private static final double ITEM_PAIR_RADIUS = 2.5D;
-    /** Duree provisoire du verrou pour tester l'etape 1 (10 s). */
-    private static final int STEP1_LOCK_TICKS = 200;
 
-    private static boolean active;
-    private static int testTicksLeft;
-    private static ServerLevel activeLevel;
+    private static HorlogeEntity current;
     private static List<BlockPos> protectedBlocks = List.of();
     private static int scanCounter;
 
     private Invocation() {}
 
     public static boolean isActive() {
-        return active;
+        return current != null && !current.isRemoved();
     }
 
-    /** Lance manuellement l'evenement (commande /horloge start). */
-    public static boolean startManual(ServerLevel level, BlockPos origin) {
-        if (active) return false;
-        activate(level, origin, List.of());
-        return true;
+    /** Lance manuellement l'horloge (commande /horloge start). */
+    public static boolean startManual(ServerLevel level, BlockPos origin, float yaw) {
+        if (isActive()) return false;
+        return spawnClock(level, origin, yaw, List.of());
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        MinecraftServer server = event.getServer();
-
-        if (active) {
-            if (--testTicksLeft <= 0) {
-                releaseLock(server);
-            }
-            return;
-        }
-
+        if (isActive()) return;
         if (++scanCounter % SCAN_INTERVAL_TICKS != 0) return;
 
+        MinecraftServer server = event.getServer();
         for (ServerLevel level : server.getAllLevels()) {
             if (tryTriggerInLevel(level)) return;
         }
@@ -86,10 +75,20 @@ public final class Invocation {
 
             consumeOne(diamonds.getFirst());
             consumeOne(star);
-            activate(level, totem.center(), totem.blocks());
+            float yaw = totemYaw(level, totem);
+            spawnClock(level, totem.base(), yaw, totem.blocks());
             return true;
         }
         return false;
+    }
+
+    private static float totemYaw(ServerLevel level, Totem.Found totem) {
+        BlockPos c = totem.center();
+        Player nearest = level.getNearestPlayer(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 32.0D, false);
+        if (totem.axis() == Direction.Axis.X) {
+            return (nearest != null && nearest.getZ() < c.getZ() + 0.5) ? 180.0F : 0.0F;
+        }
+        return (nearest != null && nearest.getX() < c.getX() + 0.5) ? 90.0F : -90.0F;
     }
 
     private static Totem.Found findTotemNear(ServerLevel level, BlockPos origin) {
@@ -113,30 +112,31 @@ public final class Invocation {
         }
     }
 
-    private static void activate(ServerLevel level, BlockPos origin, List<BlockPos> blocks) {
-        active = true;
-        testTicksLeft = STEP1_LOCK_TICKS;
-        activeLevel = level;
-        protectedBlocks = blocks;
+    private static boolean spawnClock(ServerLevel level, BlockPos origin, float yaw, List<BlockPos> blocks) {
+        HorlogeEntity horloge = EnericoHorloge.HORLOGE.get().create(level);
+        if (horloge == null) return false;
 
+        double targetY = origin.getY() + HorlogeEntity.CENTER_HEIGHT_ABOVE_ORIGIN;
+        double spawnY = targetY + HorlogeEntity.SPAWN_HEIGHT;
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            targetY = Math.min(targetY, HorlogeEntity.MAX_Y_BELOW_CLOUDS - 30.0D);
+            spawnY = Math.min(spawnY, HorlogeEntity.MAX_Y_BELOW_CLOUDS);
+        }
+        horloge.moveTo(origin.getX() + 0.5D, spawnY, origin.getZ() + 0.5D, yaw, 0.0F);
+        horloge.configure(targetY);
+        if (!level.addFreshEntity(horloge)) return false;
+
+        current = horloge;
+        protectedBlocks = blocks;
         level.playSound(null, origin, SoundEvents.BELL_RESONATE, SoundSource.MASTER, 2.0F, 0.8F);
         level.sendParticles(ParticleTypes.END_ROD,
                 origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5,
                 30, 0.8, 0.8, 0.8, 0.05);
-        level.getServer().getPlayerList().broadcastSystemMessage(
-                Component.literal("[Horloge] Rituel valide — verrou actif (10s test)."), false);
-    }
-
-    private static void releaseLock(MinecraftServer server) {
-        active = false;
-        activeLevel = null;
-        protectedBlocks = List.of();
-        server.getPlayerList().broadcastSystemMessage(
-                Component.literal("[Horloge] Verrou libere."), false);
+        return true;
     }
 
     private static boolean isProtected(LevelAccessor level, BlockPos pos) {
-        return active && activeLevel == level && protectedBlocks.contains(pos);
+        return isActive() && current.level() == level && protectedBlocks.contains(pos);
     }
 
     @SubscribeEvent
@@ -151,9 +151,7 @@ public final class Invocation {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
-        active = false;
-        testTicksLeft = 0;
-        activeLevel = null;
+        current = null;
         protectedBlocks = List.of();
     }
 }
