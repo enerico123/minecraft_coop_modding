@@ -79,6 +79,10 @@ hash = "be9f3f981dd69822b4a3e5ab6fd677ec69a4e01dcf66c62e239b6ef65f31f0fd"
 metafile = true
 
 [[files]]
+file = "mods/mateo_miguel-0.1.0.jar"
+hash = "0aeffeb254a11b4567ce4ba94e662b74cd36c0c3b9627dfbba0aede954c1fa42"
+
+[[files]]
 file = "mods/player-animation-library.pw.toml"
 hash = "b58d160c5d2f7405e8e334f574c79138dcfcf80144d6e2b591d2c4748118553d"
 metafile = true
