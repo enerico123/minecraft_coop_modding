@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="mateo_miguel"
+version="0.1.0"
+displayName="Mateo Miguel"
+description="Le baton Miguel : scene complete, sons et camera troisieme personne."
+
+[[dependencies.mateo_miguel]]
+modId="neoforge"
+type="required"
+versionRange="21.1.268"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.mateo_miguel]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
