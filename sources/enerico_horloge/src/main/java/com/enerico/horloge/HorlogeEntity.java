@@ -197,6 +197,11 @@ public class HorlogeEntity extends Entity {
         return Mth.lerp(ease, peak, animToDeg);
     }
 
+    /** Index du dernier coup declenche (0 avant le premier TAC, TOTAL_BEATS au TAHHH final). */
+    public int beatIndex() {
+        return entityData.get(BEAT_INDEX);
+    }
+
     /** Angle de la grande aiguille en radians. */
     public float bigHandAngle(float partialTick) {
         return currentHandDeg(partialTick) * Mth.DEG_TO_RAD;
