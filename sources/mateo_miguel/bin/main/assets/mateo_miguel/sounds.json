@@ -1,8 +1,0 @@
-{
-  "fart": {
-    "sounds": [{ "name": "mateo_miguel:fart", "stream": false }]
-  },
-  "miguel_music": {
-    "sounds": [{ "name": "mateo_miguel:miguel_music", "stream": true }]
-  }
-}

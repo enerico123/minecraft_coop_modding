@@ -2,6 +2,7 @@ package com.mateo.miguel;
 
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -25,10 +26,18 @@ public final class MiguelSceneManager {
     private MiguelSceneManager() {}
 
     public static void start(ServerLevel level, Player target) {
+        stopMusic(level);
         ACTIVE.put(target.getUUID(), new SceneState(level, target.getUUID(), DURATION));
         target.addEffect(new MobEffectInstance(ModEffects.MIGUEL_CAMERA, DURATION, 0, false, false, false));
         level.playSound(null, target.getX(), target.getY(), target.getZ(),
                 ModSounds.MIGUEL_MUSIC.get(), SoundSource.RECORDS, 1.0F, 1.0F);
+    }
+
+    private static void stopMusic(ServerLevel level) {
+        ClientboundStopSoundPacket packet = new ClientboundStopSoundPacket(
+                ModSounds.MIGUEL_MUSIC.getId(), SoundSource.RECORDS
+        );
+        level.getServer().getPlayerList().broadcastAll(packet);
     }
 
     @SubscribeEvent
@@ -45,6 +54,9 @@ public final class MiguelSceneManager {
                     target.removeEffect(ModEffects.MIGUEL_CAMERA);
                 }
                 iterator.remove();
+                if (ACTIVE.isEmpty()) {
+                    stopMusic(state.level);
+                }
                 continue;
             }
 

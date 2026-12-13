@@ -80,7 +80,7 @@ metafile = true
 
 [[files]]
 file = "mods/mateo_miguel-0.1.0.jar"
-hash = "0aeffeb254a11b4567ce4ba94e662b74cd36c0c3b9627dfbba0aede954c1fa42"
+hash = "63fefd843805cea6e45007dde40501b6afbdd65e51bc637cf81a2b4c03e79c79"
 
 [[files]]
 file = "mods/player-animation-library.pw.toml"
