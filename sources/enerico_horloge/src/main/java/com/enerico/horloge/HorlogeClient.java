@@ -1,6 +1,7 @@
 package com.enerico.horloge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.logging.LogUtils;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -44,6 +45,9 @@ public final class HorlogeClient {
     private static float shakeStrength;
     private static int flashLeft;
 
+    private static Timeline timeline;          // réglages du rembobinage envoyés par le serveur
+    private static boolean spectator;          // assez près au début du rembobinage pour le vivre
+
     private HorlogeClient() {}
 
     static void recevoir(HorlogePayload payload) {
@@ -53,7 +57,33 @@ public final class HorlogeClient {
         previous = sameWorld ? state : payload;
         state = payload;
         silentTicks = 0;
+        boolean started = payload.phase2Age() >= 0 && (!sameWorld || previous.phase2Age() < 0);
+        if (payload.phase2Age() < 0) spectator = false;
+        if (started) spectator = isNear(payload);
         if (sameWorld && payload.beat() > previous.beat()) coup(payload);
+    }
+
+    static void recevoir(TimelinePayload payload) {
+        if (timeline != null && timeline.json().equals(payload.json())) return;
+        try {
+            timeline = Timeline.parse(payload.json());
+        } catch (RuntimeException e) {
+            LogUtils.getLogger().error("Timeline reçue illisible", e);
+        }
+    }
+
+    private static boolean isNear(HorlogePayload p) {
+        Player player = Minecraft.getInstance().player;
+        Timeline settings = timeline != null ? timeline : Timeline.parse(Timeline.builtIn());
+        return player != null
+                && Math.hypot(player.getX() - p.x(), player.getZ() - p.z()) <= settings.radius();
+    }
+
+    /** Instant du rembobinage en secondes, ou -1 si ce joueur ne le vit pas. */
+    private static double rewindTime(float partial) {
+        if (state == null || timeline == null || !spectator || state.phase2Age() < 0) return -1.0D;
+        // Pendant le départ, le temps du rembobinage est figé.
+        return (state.phase2Age() + (state.departAge() < 0 ? partial : 0.0F)) / 20.0D;
     }
 
     private static void coup(HorlogePayload p) {
@@ -95,6 +125,8 @@ public final class HorlogeClient {
         level = null;
         shakeLeft = 0;
         flashLeft = 0;
+        timeline = null;
+        spectator = false;
     }
 
     @SubscribeEvent
@@ -133,7 +165,18 @@ public final class HorlogeClient {
 
         pose.pushPose();
         pose.scale(k, k, k);
-        HorlogeDessin dessin = new HorlogeDessin(state, partial, x, y, z, state.solY() - camera.y);
+        double rewind = rewindTime(partial);
+        float turns = 0.0F;
+        float tremble = 0.0F;
+        if (rewind >= 0.0D) {
+            turns = (float) timeline.turnsAt(rewind);
+            if (rewind < timeline.tremble()) {
+                // Les aiguilles hésitent avant de repartir : tremblement qui grossit.
+                tremble = (float) (rewind / timeline.tremble() * 2.5D * Math.sin(rewind * 55.0D));
+            }
+        }
+        HorlogeDessin dessin = new HorlogeDessin(state, partial, x, y, z, state.solY() - camera.y,
+                turns, tremble);
         dessin.solide(pose.last(), buffers.getBuffer(HorlogeDessin.SOLID));
         buffers.endBatch(HorlogeDessin.SOLID);
         dessin.lumiere(pose.last(), buffers.getBuffer(RenderType.lightning()));
@@ -156,6 +199,11 @@ public final class HorlogeClient {
     /** Eclair blanc doux au TAHHH. */
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post event) {
+        double rewind = rewindTime(0.0F);
+        if (rewind >= 0.0D && timeline.showTime() && state.departAge() < 0) {
+            event.getGuiGraphics().drawString(Minecraft.getInstance().font,
+                    String.format("Rembobinage %.1f s", rewind), 6, 6, 0xFFFFE08A);
+        }
         if (flashLeft <= 0) return;
         int alpha = 110 * flashLeft / FLASH_TICKS;
         event.getGuiGraphics().fill(0, 0, event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(),

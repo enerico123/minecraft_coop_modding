@@ -19,7 +19,6 @@ final class HorlogeEvenement {
     static final int FIRST_BEAT_DELAY_TICKS = 20;
     static final int BEAT_INTERVAL_TICKS = 50;
     static final int TICKS_TO_TAHHH = FIRST_BEAT_DELAY_TICKS + (TOTAL_BEATS - 1) * BEAT_INTERVAL_TICKS;
-    static final int HOLD_AFTER_TAHHH_TICKS = 120;
     static final int DEPART_TICKS = 50;
 
     /** Portée sonore (en blocs). */
@@ -44,6 +43,8 @@ final class HorlogeEvenement {
     private int beat;
     private int beatAge;
     private int departAge = -1;
+    private int phase2Age = -1;
+    private final Timeline timeline = Timeline.load();
 
     HorlogeEvenement(ServerLevel level, BlockPos origin, float yaw) {
         this.level = level;
@@ -89,17 +90,21 @@ final class HorlogeEvenement {
         beatAge++;
         if (departAge >= 0) {
             departAge++;
+        } else if (phase2Age >= 0) {
+            if (++phase2Age >= ticks(timeline.duration())) finPhase2();
         } else if (beat < TOTAL_BEATS) {
             if (age >= FIRST_BEAT_DELAY_TICKS + beat * BEAT_INTERVAL_TICKS) frapper();
-        } else if (beatAge >= HOLD_AFTER_TAHHH_TICKS) {
-            partir();
+        } else if (beatAge >= ticks(timeline.delayAfterTahhh())) {
+            allerA(0.0D);
         }
+
+        if (phase2Age >= 0 && departAge < 0 && phase2Age % 20 == 0) envoyerTimeline();
 
         boolean alive = departAge < DEPART_TICKS;
         // Au dernier tick on n'envoie plus rien : le client efface l'horloge tout seul.
         if (alive) {
             PacketDistributor.sendToPlayersInDimension(level,
-                    new HorlogePayload(x, currentY(), z, solY, yaw, age, beat, beatAge, departAge));
+                    new HorlogePayload(x, currentY(), z, solY, yaw, age, beat, beatAge, departAge, phase2Age));
         }
         return alive;
     }
@@ -107,12 +112,39 @@ final class HorlogeEvenement {
     /** Saute au prochain coup (/horloge skip). */
     void skipToNext() {
         if (departAge >= 0) return;
-        if (beat >= TOTAL_BEATS) {
-            partir();
+        if (phase2Age >= 0) {
+            finPhase2();
+        } else if (beat >= TOTAL_BEATS) {
+            allerA(0.0D);
         } else {
             age = FIRST_BEAT_DELAY_TICKS + beat * BEAT_INTERVAL_TICKS;
             frapper();
         }
+    }
+
+    /** Commandes de test : se place directement à l'instant voulu du rembobinage. */
+    void allerA(double seconds) {
+        if (beat < TOTAL_BEATS) {
+            beat = TOTAL_BEATS;
+            beatAge = 100;          // le TAHHH est déjà passé
+            age = TICKS_TO_TAHHH;
+        }
+        departAge = -1;
+        phase2Age = Math.min(ticks(seconds), ticks(timeline.duration()) - 1);
+        envoyerTimeline();
+    }
+
+    /** Fin du rembobinage. C'est ici que la phase 3 se branchera. */
+    private void finPhase2() {
+        partir();
+    }
+
+    private void envoyerTimeline() {
+        PacketDistributor.sendToPlayersInDimension(level, new TimelinePayload(timeline.json()));
+    }
+
+    private static int ticks(double seconds) {
+        return (int) Math.round(seconds * 20.0D);
     }
 
     private void frapper() {

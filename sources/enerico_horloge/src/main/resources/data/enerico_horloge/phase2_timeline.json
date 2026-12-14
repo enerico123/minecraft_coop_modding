@@ -1,0 +1,18 @@
+{
+  "_aide": "Temps en secondes. Pour modifier sans recompiler : /horloge timeline, puis éditer config/enerico_horloge/phase2.json et relancer /horloge phase2.",
+  "attente_apres_tahhh": 3.0,
+  "duree": 24.0,
+  "rayon_spectateurs": 80,
+  "tremblement_initial": 2.0,
+  "afficher_chrono": true,
+  "_vitesse": "[instant, tours par seconde de la grande aiguille, à l'envers] ; la vitesse monte en ligne droite entre deux points",
+  "vitesse_aiguilles": [
+    [0.0, 0.0],
+    [2.0, 0.0],
+    [3.0, 0.08],
+    [8.0, 0.4],
+    [14.0, 1.4],
+    [20.0, 3.5],
+    [24.0, 6.0]
+  ]
+}

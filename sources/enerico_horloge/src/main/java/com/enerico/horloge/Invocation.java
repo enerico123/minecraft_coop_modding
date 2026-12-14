@@ -45,6 +45,12 @@ public final class Invocation {
         return true;
     }
 
+    /** Lance ou déplace le rembobinage (/horloge phase2 et /horloge seek). */
+    public static void rewindAt(ServerLevel level, BlockPos origin, float yaw, double seconds) {
+        if (!isActive()) spawnClock(level, origin, yaw, List.of());
+        current.allerA(seconds);
+    }
+
     /** Saute au prochain coup (/horloge skip). */
     public static boolean skipActive() {
         if (!isActive()) return false;

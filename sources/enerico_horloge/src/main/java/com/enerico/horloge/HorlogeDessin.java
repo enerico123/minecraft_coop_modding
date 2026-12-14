@@ -36,13 +36,18 @@ final class HorlogeDessin {
     private final float scale;       // apparition et disparition
     private final float spin;        // tours supplémentaires des anneaux (arrivée, départ)
     private final float cx, cy, cz, groundY;
+    private final float back;        // degrés parcourus à l'envers par la grande aiguille
+    private final float tremble;     // hésitation des aiguilles, en degrés
     private final float rightX, rightZ, upX, upZ;
 
     private PoseStack.Pose pose;
     private VertexConsumer out;
     private boolean solid;
 
-    HorlogeDessin(HorlogePayload s, float partial, double x, double y, double z, double groundY) {
+    HorlogeDessin(HorlogePayload s, float partial, double x, double y, double z, double groundY,
+                  float turns, float tremble) {
+        this.back = turns * 360.0F;
+        this.tremble = tremble;
         this.time = s.age() + partial;
         this.since = s.beatAge() + partial;
         this.depart = s.departAge() < 0 ? -1.0F : s.departAge() + partial;
@@ -88,7 +93,7 @@ final class HorlogeDessin {
         // Couronne extérieure épaisse, et ses dents qui avancent d'un cran à chaque coup.
         band(62, 70, 2.5F, GOLD, BRONZE);
         band(58.5F, 60, 0.6F, BRONZE, BRONZE);
-        float notch = notches() * 7.5F + spin;
+        float notch = notches() * 7.5F + spin - back * 0.25F;
         for (int i = 0; i < 48; i++) {
             float a = i * 7.5F + notch;
             sector(70, 75.5F, a - 2.2F, a + 2.2F, 1.0F, i % 4 == 0 ? GOLD_LIGHT : GOLD);
@@ -102,19 +107,19 @@ final class HorlogeDessin {
 
         // Anneau intérieur qui tourne à l'envers.
         band(36, 38.5F, 1.4F, GOLD, BRONZE);
-        for (int i = 0; i < 12; i++) disc(37.25F, i * 30.0F - notches() * 15.0F - spin * 1.5F, 1.7F, 2.4F, IVORY);
+        for (int i = 0; i < 12; i++) disc(37.25F, i * 30.0F - notches() * 15.0F - spin * 1.5F + back * 0.4F, 1.7F, 2.4F, IVORY);
 
         // Rouages apparents.
-        gear(-135, 19, 11, 14, notches() * 24.0F + spin * 2, 0.2F);
-        gear(125, 21, 8, 11, -notches() * 33.0F - spin * 2, 0.5F);
-        gear(20, 17, 7, 10, notches() * 40.0F + spin * 2, 0.8F);
+        gear(-135, 19, 11, 14, notches() * 24.0F + spin * 2 - back * 0.5F, 0.2F);
+        gear(125, 21, 8, 11, -notches() * 33.0F - spin * 2 + back * 0.8F, 0.5F);
+        gear(20, 17, 7, 10, notches() * 40.0F + spin * 2 - back, 0.8F);
 
         // Chiffres romains.
         for (int i = 0; i < 12; i++) numeral(i, isLit(i) ? LIT : GOLD_LIGHT);
 
         // Aiguilles : la petite rejoint la grande à minuit, au TAHHH.
-        hand(-30.0F + 5.0F * notches() + spin, 30, 3.6F, 4.0F, GOLD, BRONZE);
-        hand(bigHandDeg(), 54, 2.6F, 5.0F, IVORY, CRIMSON);
+        hand(-30.0F + 5.0F * notches() + spin - back / 12.0F - tremble, 30, 3.6F, 4.0F, GOLD, BRONZE);
+        hand(bigHandDeg() - back + tremble, 54, 2.6F, 5.0F, IVORY, CRIMSON);
 
         // Moyeu.
         ring(0, 6.5F, 6.0F, GOLD_LIGHT, GOLD, 24);

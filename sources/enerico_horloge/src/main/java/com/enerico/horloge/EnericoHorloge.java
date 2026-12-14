@@ -16,7 +16,10 @@ public class EnericoHorloge {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         // HorlogeClient n'est chargée que lorsqu'un paquet arrive, donc jamais sur le serveur.
-        event.registrar("1").playToClient(HorlogePayload.TYPE, HorlogePayload.CODEC,
-                (payload, context) -> HorlogeClient.recevoir(payload));
+        event.registrar("2")
+                .playToClient(HorlogePayload.TYPE, HorlogePayload.CODEC,
+                        (payload, context) -> HorlogeClient.recevoir(payload))
+                .playToClient(TimelinePayload.TYPE, TimelinePayload.CODEC,
+                        (payload, context) -> HorlogeClient.recevoir(payload));
     }
 }
