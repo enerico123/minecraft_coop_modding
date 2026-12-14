@@ -14,5 +14,15 @@
     [14.0, 1.4],
     [20.0, 3.5],
     [24.0, 6.0]
-  ]
+  ],
+  "_ciel": "jours_par_seconde : cycles jour/nuit à l'envers. Rester sous 3 (au-delà, le clignotement est dangereux pour les yeux).",
+  "jours_par_seconde": [[0.0, 0.0], [2.0, 0.0], [8.0, 0.12], [9.0, 0.66], [14.0, 0.66], [16.0, 2.0], [20.0, 2.5], [24.0, 2.5]],
+  "_meteo": "[instant, force de 0 à 1]",
+  "pluie": [[0.0, 0.0], [8.0, 0.0], [9.5, 1.0], [14.0, 1.0], [16.0, 0.35], [24.0, 0.35]],
+  "orage": [[0.0, 0.0], [10.0, 0.0], [11.5, 1.0], [24.0, 1.0]],
+  "neige": [[0.0, 0.0], [13.0, 0.0], [15.0, 1.0], [24.0, 1.0]],
+  "_brouillard": "teinte violette de l'horizon, de 0 à 1",
+  "teinte": [[0.0, 0.0], [2.0, 0.15], [14.0, 0.2], [20.0, 0.5], [24.0, 0.75]],
+  "couleur_teinte": "6A3DE8",
+  "retour_a_la_normale": 2.0
 }

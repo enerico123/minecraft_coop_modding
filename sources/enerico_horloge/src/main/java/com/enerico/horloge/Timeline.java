@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -18,8 +20,11 @@ import net.neoforged.fml.loading.FMLPaths;
  * (config/enerico_horloge/phase2.json s'il existe, sinon celui du mod) et l'envoie aux joueurs.
  */
 record Timeline(String json, double delayAfterTahhh, double duration, double radius,
-                double tremble, boolean showTime, double[][] speed) {
+                double tremble, boolean showTime, double returnSeconds, int tint,
+                Map<String, double[][]> curves) {
 
+    private static final String[] CURVES =
+            {"vitesse_aiguilles", "jours_par_seconde", "pluie", "orage", "neige", "teinte"};
     private static final String BUILT_IN = "/data/enerico_horloge/phase2_timeline.json";
 
     static Path configFile() {
@@ -46,34 +51,57 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
         }
     }
 
+    /** Les réglages absents du fichier (ancienne copie dans config/) prennent la valeur du mod. */
     static Timeline parse(String json) {
-        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-        JsonArray points = root.getAsJsonArray("vitesse_aiguilles");
-        double[][] speed = new double[points.size()][2];
-        for (int i = 0; i < speed.length; i++) {
-            JsonArray point = points.get(i).getAsJsonArray();
-            speed[i][0] = point.get(0).getAsDouble();
-            speed[i][1] = point.get(1).getAsDouble();
+        JsonObject root = JsonParser.parseString(builtIn()).getAsJsonObject();
+        JsonParser.parseString(json).getAsJsonObject().entrySet()
+                .forEach(entry -> root.add(entry.getKey(), entry.getValue()));
+
+        Map<String, double[][]> curves = new HashMap<>();
+        for (String name : CURVES) {
+            JsonArray points = root.getAsJsonArray(name);
+            double[][] curve = new double[points.size()][2];
+            for (int i = 0; i < curve.length; i++) {
+                JsonArray point = points.get(i).getAsJsonArray();
+                curve[i][0] = point.get(0).getAsDouble();
+                curve[i][1] = point.get(1).getAsDouble();
+            }
+            curves.put(name, curve);
         }
-        return new Timeline(json,
+        return new Timeline(root.toString(),
                 root.get("attente_apres_tahhh").getAsDouble(),
                 root.get("duree").getAsDouble(),
                 root.get("rayon_spectateurs").getAsDouble(),
                 root.get("tremblement_initial").getAsDouble(),
                 root.get("afficher_chrono").getAsBoolean(),
-                speed);
+                root.get("retour_a_la_normale").getAsDouble(),
+                Integer.parseInt(root.get("couleur_teinte").getAsString(), 16),
+                curves);
     }
 
-    /** Nombre de tours faits à l'envers par la grande aiguille à l'instant t (aire sous la courbe de vitesse). */
-    double turnsAt(double t) {
-        double turns = 0.0D;
-        for (int i = 1; i < speed.length; i++) {
-            double start = speed[i - 1][0], end = speed[i][0];
+    /** Valeur d'une courbe à l'instant t (en ligne droite entre deux points). */
+    double value(String name, double t) {
+        double[][] curve = curves.get(name);
+        for (int i = 1; i < curve.length; i++) {
+            if (t < curve[i][0]) {
+                double part = Math.max(0.0D, (t - curve[i - 1][0]) / (curve[i][0] - curve[i - 1][0]));
+                return curve[i - 1][1] + (curve[i][1] - curve[i - 1][1]) * part;
+            }
+        }
+        return curve[curve.length - 1][1];
+    }
+
+    /** Aire sous une courbe jusqu'à t : par exemple le nombre de tours faits depuis le début. */
+    double total(String name, double t) {
+        double[][] curve = curves.get(name);
+        double total = 0.0D;
+        for (int i = 1; i < curve.length; i++) {
+            double start = curve[i - 1][0], end = curve[i][0];
             if (t <= start) break;
             double until = Math.min(t, end);
-            double at = speed[i - 1][1] + (speed[i][1] - speed[i - 1][1]) * (until - start) / (end - start);
-            turns += (speed[i - 1][1] + at) / 2.0D * (until - start);
+            double at = curve[i - 1][1] + (curve[i][1] - curve[i - 1][1]) * (until - start) / (end - start);
+            total += (curve[i - 1][1] + at) / 2.0D * (until - start);
         }
-        return turns;
+        return total;
     }
 }

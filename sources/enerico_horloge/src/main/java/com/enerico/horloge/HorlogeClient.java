@@ -80,10 +80,21 @@ public final class HorlogeClient {
     }
 
     /** Instant du rembobinage en secondes, ou -1 si ce joueur ne le vit pas. */
-    private static double rewindTime(float partial) {
+    static double rewindTime(float partial) {
         if (state == null || timeline == null || !spectator || state.phase2Age() < 0) return -1.0D;
         // Pendant le départ, le temps du rembobinage est figé.
         return (state.phase2Age() + (state.departAge() < 0 ? partial : 0.0F)) / 20.0D;
+    }
+
+    static Timeline timeline() {
+        return timeline;
+    }
+
+    /** 0 pendant le rembobinage, puis monte à 1 pendant le départ : retour à la vraie heure. */
+    static float returnToNormal(float partial) {
+        if (state == null || timeline == null || state.departAge() < 0) return 0.0F;
+        float r = Mth.clamp((float) ((state.departAge() + partial) / (timeline.returnSeconds() * 20.0D)), 0.0F, 1.0F);
+        return r * r * (3.0F - 2.0F * r);
     }
 
     private static void coup(HorlogePayload p) {
@@ -169,7 +180,7 @@ public final class HorlogeClient {
         float turns = 0.0F;
         float tremble = 0.0F;
         if (rewind >= 0.0D) {
-            turns = (float) timeline.turnsAt(rewind);
+            turns = (float) timeline.total("vitesse_aiguilles", rewind);
             if (rewind < timeline.tremble()) {
                 // Les aiguilles hésitent avant de repartir : tremblement qui grossit.
                 tremble = (float) (rewind / timeline.tremble() * 2.5D * Math.sin(rewind * 55.0D));
