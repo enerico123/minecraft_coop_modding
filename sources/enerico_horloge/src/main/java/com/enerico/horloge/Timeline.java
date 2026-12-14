@@ -25,7 +25,8 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
                 double tremble, boolean showTime, int tint,
                 Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots,
                 double dreamDuration, double wakeAt, Shot implosion,
-                double revealAt, double cameraAt, double swimSpeed) {
+                double revealAt, double cameraAt, double swimSpeed,
+                double[] pulses, double bloomAt) {
 
     /** Un plan de caméra ; « from » et « to » : angle (degrés), distance, hauteur. */
     record Shot(double start, boolean aroundPlayer, double[] from, double[] to, boolean lookAtPlayer,
@@ -97,7 +98,8 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
                 root.get("phase3_duree").getAsDouble(), root.get("phase3_reveil").getAsDouble(),
                 shot(root.getAsJsonObject("plan_implosion")),
                 root.get("phase3_etoile").getAsDouble(), root.get("phase3_camera").getAsDouble(),
-                root.get("vitesse_nage").getAsDouble());
+                root.get("vitesse_nage").getAsDouble(),
+                numbers(root, "phase3_pulsations"), root.get("phase3_eclosion").getAsDouble());
     }
 
     private static Shot shot(JsonObject shot) {

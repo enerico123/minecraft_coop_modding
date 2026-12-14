@@ -1,7 +1,6 @@
 package com.enerico.horloge;
 
 import org.joml.Matrix4fStack;
-import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 import com.mojang.blaze3d.platform.Lighting;
@@ -50,7 +49,6 @@ public final class ReveVide {
     private static final double LIMIT = 30.0D;          // sphère invisible autour de l'étoile
     private static final double TOO_CLOSE = 5.0D;
     private static final double DRAG = 0.93D;           // inertie de la nage
-    private static final int DUST = 260;
 
     private static boolean inside;                      // la scène est préparée
     private static Timeline timeline;
@@ -211,13 +209,18 @@ public final class ReveVide {
 
         if (arrive > 0.25F) {
             Lighting.setupLevel();
-            puppet(pose, buffers, player, body.subtract(eye), partial);
+            puppet(pose, buffers, player, body.subtract(eye), partial, ReveLumieres.beat(timeline, age));
             buffers.endBatch();
         }
 
         VertexConsumer glow = buffers.getBuffer(RenderType.lightning());
-        dust(pose.last(), glow, eye, camera, partial, arrive);
-        star(pose.last(), glow, star.add(0.0D, 1.0D, 0.0D).subtract(eye), camera, arrive, partial);
+        ReveLumieres lights = new ReveLumieres(pose.last(), glow, eye, camera);
+        float time = ticks + partial;
+        Vec3 center = star.add(0.0D, 1.0D, 0.0D);
+        lights.nebulae(center, timeline, age, time);
+        lights.dust(timeline, age, arrive, time);
+        lights.field(center, body, timeline, age, time);
+        lights.star(center, timeline, age, arrive, time);
         buffers.endBatch(RenderType.lightning());
 
         view.popMatrix();
@@ -226,7 +229,7 @@ public final class ReveVide {
 
     // ------------------------------------------------------------------ la marionnette
 
-    private static void puppet(PoseStack pose, MultiBufferSource buffers, LocalPlayer player, Vec3 at, float partial) {
+    private static void puppet(PoseStack pose, MultiBufferSource buffers, LocalPlayer player, Vec3 at, float partial, float beat) {
         boolean thin = player.getSkin().model() == PlayerSkin.Model.SLIM;
         var models = Minecraft.getInstance().getEntityModels();
         if (wide == null) {
@@ -254,8 +257,10 @@ public final class ReveVide {
         pose.translate(0.0F, -1.501F, 0.0F);
 
         VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucent(player.getSkin().texture()));
-        // Une lumière un peu froide, comme éclairé par les étoiles.
-        model.renderToBuffer(pose, out, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0xFFDDE6FF);
+        // Une lumière un peu froide, qui monte au blanc quand l'étoile bat.
+        float lit = Math.min(1.0F, beat);
+        int color = 0xFF000000 | (int) Mth.lerp(lit, 0xC8, 0xFF) << 16 | (int) Mth.lerp(lit, 0xD4, 0xFF) << 8 | 0xFF;
+        model.renderToBuffer(pose, out, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, color);
         pose.popPose();
     }
 
@@ -293,82 +298,6 @@ public final class ReveVide {
         part.xRot = x;
         part.yRot = y;
         part.zRot = z;
-    }
-
-    // ------------------------------------------------------------------ lumières
-
-    /** Une poussière très discrète : sans repères, on ne sentirait pas qu'on avance. */
-    private static void dust(PoseStack.Pose pose, VertexConsumer out, Vec3 eye, Camera camera, float partial,
-                             float arrive) {
-        float time = ticks + partial;
-        for (int i = 0; i < DUST; i++) {
-            Vec3 p = new Vec3((noise(i, 1) - 0.5D) * 70.0D, (noise(i, 2) - 0.5D) * 45.0D,
-                    (noise(i, 3) - 0.5D) * 70.0D).subtract(eye);
-            float twinkle = 0.6F + 0.4F * Mth.sin(time * 0.05F + i);
-            int alpha = (int) (110 * arrive * twinkle);
-            disc(pose, out, p, camera, 0.035F + 0.04F * noise(i, 4), alpha << 24 | 0xBFD4FF, 6);
-        }
-    }
-
-    /** L'étoile condensée (provisoire : elle pulsera et éclora à l'étape suivante). */
-    private static void star(PoseStack.Pose pose, VertexConsumer out, Vec3 at, Camera camera, float arrive,
-                             float partial) {
-        float time = ticks + partial;
-        float breath = 1.0F + 0.08F * Mth.sin(time * 0.09F);
-        float appear = Mth.clamp(time / 30.0F, 0.0F, 1.0F);
-        float size = (0.45F + 0.55F * arrive) * breath * appear;
-        disc(pose, out, at, camera, 0.35F * size, 0xFFFFFFFF, 24);
-        disc(pose, out, at, camera, 0.9F * size, 0xD0FFFFFF, 24);
-        disc(pose, out, at, camera, 2.6F * size, 0x60BFD8FF, 32);
-        disc(pose, out, at, camera, 7.0F * size, 0x1C8FA8FF, 40);
-        // Quatre aigrettes de lumière.
-        Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
-        for (int i = 0; i < 4; i++) {
-            float a = i * Mth.HALF_PI + time * 0.004F;
-            float length = (i % 2 == 0 ? 6.0F : 4.0F) * size;
-            Vec3 way = new Vec3(left).scale(Mth.cos(a)).add(new Vec3(up).scale(Mth.sin(a)));
-            Vec3 side = new Vec3(left).scale(-Mth.sin(a)).add(new Vec3(up).scale(Mth.cos(a))).scale(0.09D * size);
-            Vec3 tip = at.add(way.scale(length));
-            vertex(pose, out, at.subtract(side), 0xC0FFFFFF);
-            vertex(pose, out, at.add(side), 0xC0FFFFFF);
-            vertex(pose, out, tip, 0x00CFE4FF);
-            vertex(pose, out, tip, 0x00CFE4FF);
-        }
-    }
-
-    /** Disque de lumière face à la caméra, qui s'efface vers le bord. */
-    private static void disc(PoseStack.Pose pose, VertexConsumer out, Vec3 at, Camera camera, float radius,
-                             int color, int steps) {
-        Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
-        int edge = color & 0x00FFFFFF;
-        float step = Mth.TWO_PI / steps;
-        for (int i = 0; i < steps; i++) {
-            float a = i * step, b = a + step;
-            Vec3 from = at.add((left.x * Mth.cos(a) + up.x * Mth.sin(a)) * radius,
-                    (left.y * Mth.cos(a) + up.y * Mth.sin(a)) * radius,
-                    (left.z * Mth.cos(a) + up.z * Mth.sin(a)) * radius);
-            Vec3 to = at.add((left.x * Mth.cos(b) + up.x * Mth.sin(b)) * radius,
-                    (left.y * Mth.cos(b) + up.y * Mth.sin(b)) * radius,
-                    (left.z * Mth.cos(b) + up.z * Mth.sin(b)) * radius);
-            vertex(pose, out, at, color);
-            vertex(pose, out, from, edge);
-            vertex(pose, out, to, edge);
-            vertex(pose, out, at, color);
-            // L'autre face, pour ne pas dépendre du sens de dessin.
-            vertex(pose, out, at, color);
-            vertex(pose, out, to, edge);
-            vertex(pose, out, from, edge);
-            vertex(pose, out, at, color);
-        }
-    }
-
-    private static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 p, int color) {
-        out.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(color);
-    }
-
-    private static float noise(int i, int salt) {
-        float v = Mth.sin(i * 12.9898F + salt * 78.233F) * 43758.547F;
-        return v - Mth.floor(v);
     }
 
     private static double smooth(double u) {
