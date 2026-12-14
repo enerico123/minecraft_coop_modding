@@ -83,7 +83,9 @@ public final class HorlogeClient {
     static double rewindTime(float partial) {
         if (state == null || timeline == null || !spectator || state.phase2Age() < 0) return -1.0D;
         // Pendant le départ, le temps du rembobinage est figé.
-        return (state.phase2Age() + (state.departAge() < 0 ? partial : 0.0F)) / 20.0D;
+        // Le dernier paquet du rembobinage vaut « durée - 1 tick » : la fin est bien la fin.
+        if (state.departAge() >= 0) return timeline.duration() - 0.05D;
+        return (state.phase2Age() + partial) / 20.0D;
     }
 
     static HorlogePayload state() {
@@ -94,11 +96,10 @@ public final class HorlogeClient {
         return timeline;
     }
 
-    /** 0 pendant le rembobinage, puis monte à 1 pendant le départ : retour à la vraie heure. */
+    /** 0 pendant la scène, 1 après le « TK- » : retour à la vraie heure. */
     static float returnToNormal(float partial) {
-        if (state == null || timeline == null || state.departAge() < 0) return 0.0F;
-        float r = Mth.clamp((float) ((state.departAge() + partial) / (timeline.returnSeconds() * 20.0D)), 0.0F, 1.0F);
-        return r * r * (3.0F - 2.0F * r);
+        // La scène reste entière jusqu'au « TK- », puis tout redevient normal d'un coup.
+        return state != null && state.departAge() >= HorlogeEvenement.DEPART_TICKS ? 1.0F : 0.0F;
     }
 
     private static void coup(HorlogePayload p) {
@@ -163,7 +164,7 @@ public final class HorlogeClient {
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         Minecraft mc = Minecraft.getInstance();
-        if (state == null || mc.level != level) return;
+        if (state == null || mc.level != level || state.departAge() >= HorlogeEvenement.DEPART_TICKS) return;
 
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 camera = event.getCamera().getPosition();
@@ -184,7 +185,13 @@ public final class HorlogeClient {
         float turns = 0.0F;
         float tremble = 0.0F;
         if (rewind >= 0.0D) {
-            turns = (float) timeline.total("vitesse_aiguilles", rewind);
+            // Ajusté pour finir sur un multiple de 12 tours : les deux aiguilles s'arrêtent net sur midi.
+            double end = timeline.total("vitesse_aiguilles", timeline.duration() - 0.05D);
+            double noon = Math.max(12.0D, Math.round(end / 12.0D) * 12.0D);
+            turns = (float) (timeline.total("vitesse_aiguilles", rewind) * (end > 0.0D ? noon / end : 0.0D));
+            // Condensation : 24 tours de plus, en accélérant ; 24 retombe aussi pile sur midi.
+            float c = HorlogeCiel.implosion(partial);
+            turns += 15.0F * c + 9.0F * c * c;
             if (rewind < timeline.tremble()) {
                 // Les aiguilles hésitent avant de repartir : tremblement qui grossit.
                 tremble = (float) (rewind / timeline.tremble() * 2.5D * Math.sin(rewind * 55.0D));
@@ -193,10 +200,11 @@ public final class HorlogeClient {
         float speed = 0.0F;      // tours par seconde, pour les traînées
         float pulse = -1.0F;     // avancement de l'anneau en cours, -1 s'il n'y en a pas
         float vibration = 0.0F;
-        if (rewind >= 0.0D && state.departAge() < 0) {
-            speed = (float) timeline.value("vitesse_aiguilles", rewind);
-            vibration = (float) timeline.value("vibration", rewind);
-            double beats = timeline.total("pulsations", rewind);
+        if (rewind >= 0.0D) {
+            float c = HorlogeCiel.implosion(partial);
+            speed = (float) timeline.value("vitesse_aiguilles", rewind) + 8.0F * c;
+            vibration = (float) timeline.value("vibration", rewind) + 3.0F * c;
+            double beats = timeline.total("pulsations", rewind) + 8.0D * c * c;
             if (beats > 0.0D) pulse = (float) (beats - Math.floor(beats));
         }
         HorlogeDessin dessin = new HorlogeDessin(state, partial, x, y, z, state.solY() - camera.y,

@@ -24,7 +24,7 @@ final class HorlogeEvenement {
     static final int FIRST_BEAT_DELAY_TICKS = 20;
     static final int BEAT_INTERVAL_TICKS = 50;
     static final int TICKS_TO_TAHHH = FIRST_BEAT_DELAY_TICKS + (TOTAL_BEATS - 1) * BEAT_INTERVAL_TICKS;
-    static final int DEPART_TICKS = 50;
+    static final int DEPART_TICKS = 50;             // la condensation, jusqu'au « TK- »
 
     /** Portée sonore (en blocs). */
     static final float SOUND_RANGE = 256.0F;
@@ -107,7 +107,7 @@ final class HorlogeEvenement {
 
         if (phase2Age >= 0 && departAge < 0 && phase2Age % 20 == 0) envoyerTimeline();
 
-        boolean clockVisible = departAge < DEPART_TICKS;
+        boolean clockVisible = departAge <= DEPART_TICKS;
         // Au dernier tick on n'envoie plus rien : le client efface l'horloge tout seul.
         if (clockVisible) {
             PacketDistributor.sendToPlayersInDimension(level,
@@ -150,16 +150,21 @@ final class HorlogeEvenement {
 
     /** Fin du rembobinage : les spectateurs s'endorment. */
     private void finPhase2() {
-        partir();
+        departAge = 0;
         level.players().stream().filter(player -> spectators.contains(player.getUUID())).forEach(Reve::commencer);
     }
 
     /** Commandes de test : phase 3 directement, à l'instant voulu. */
     void rever(double seconds) {
-        if (!Reve.hasSleepers()) {
+        if (seconds <= 0.0D || !Reve.hasSleepers()) {
+            // On (re)part de l'implosion : l'horloge revient à midi, au sommet du rembobinage.
+            Reve.annuler(level.getServer());
             beat = TOTAL_BEATS;
-            phase2Age = -1;
-            departAge = DEPART_TICKS;      // l'horloge n'est plus là
+            beatAge = 100;
+            age = TICKS_TO_TAHHH;
+            phase2Age = ticks(timeline.duration()) - 1;
+            departAge = Math.min(ticks(seconds), DEPART_TICKS + 1);
+            envoyerTimeline();
             nearbyPlayers().forEach(Reve::commencer);
         }
         Reve.placer(Math.min(ticks(seconds), ticks(timeline.dreamDuration()) - 1));
@@ -197,11 +202,6 @@ final class HorlogeEvenement {
         } else {
             play(ModSounds.TAC.get(), 1.0F, 1.0F);
         }
-    }
-
-    private void partir() {
-        departAge = 0;
-        play(SoundEvents.BEACON_DEACTIVATE, 10.0F, 0.5F);
     }
 
     private void play(SoundEvent sound, float volume, float pitch) {

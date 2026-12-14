@@ -22,6 +22,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderNameTagEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 
@@ -39,7 +41,38 @@ public final class ReveClient {
     private static float bodyRot, bodyRotO, headRot, headRotO, xRot, xRotO, walk;
     private static int tickCount;
 
+    private static final float BLACK_FROM = HorlogeEvenement.DEPART_TICKS;   // le « TK- »
+    private static final float BLACK_UNTIL = 90.0F;    // provisoire : le vide prendra la suite à l'étape 3
+    private static final float BLACK_FADE = 20.0F;
+
+    private static int dreamAge = -1;
+
     private ReveClient() {}
+
+    static void recevoir(RevePayload payload) {
+        dreamAge = payload.age();
+    }
+
+    static boolean isMuted() {
+        return dreamAge >= BLACK_FROM && dreamAge < BLACK_UNTIL;
+    }
+
+    /** Dans le noir, ni barre d'objets, ni vie, ni tchat. */
+    @SubscribeEvent
+    public static void onGuiLayer(RenderGuiLayerEvent.Pre event) {
+        if (dreamAge >= BLACK_FROM && dreamAge < BLACK_UNTIL) event.setCanceled(true);
+    }
+
+    /** « TK- » : tout disparaît. Passe avant les autres dessins, pour laisser « passer » lisible. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onGui(RenderGuiEvent.Post event) {
+        if (dreamAge < 0) return;
+        float age = dreamAge + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        if (age < BLACK_FROM || age >= BLACK_UNTIL + BLACK_FADE) return;
+        int alpha = (int) (255 * Mth.clamp((BLACK_UNTIL + BLACK_FADE - age) / BLACK_FADE, 0.0F, 1.0F));
+        var gui = event.getGuiGraphics();
+        if (alpha > 3) gui.fill(0, 0, gui.guiWidth(), gui.guiHeight(), alpha << 24);
+    }
 
     /** Mon propre corps ne répond plus pendant le rêve. */
     @SubscribeEvent
@@ -60,6 +93,7 @@ public final class ReveClient {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !Reve.isDreaming(mc.player)) dreamAge = -1;
         if (mc.level == null || mc.isPaused()) return;
         RandomSource random = mc.level.random;
         for (Player player : mc.level.players()) {

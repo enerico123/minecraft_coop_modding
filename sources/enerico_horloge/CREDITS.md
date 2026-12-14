@@ -15,3 +15,12 @@ découpés, mis au même niveau et convertis en OGG.
 | thunder_1 | freesound_community-200817-thunder-pretty-close-crack-4pm-62574 |
 | thunder_2 | freesound_community-big-thunder-clap-99753 |
 | thunder_3 | u_q2hb2391vb-thunder-clap-521194 |
+
+## Sons de la phase 3
+
+Sons Pixabay fournis par Enric, découpés et convertis en OGG.
+
+| Son du mod | Fichier d'origine |
+|---|---|
+| implosion | implosion (extrait joué à l'envers) |
+| tk | tk (début) |

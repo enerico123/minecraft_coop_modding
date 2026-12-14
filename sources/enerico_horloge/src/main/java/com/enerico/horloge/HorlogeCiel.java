@@ -56,6 +56,8 @@ public final class HorlogeCiel {
         realOldThunder = level.oThunderLevel;
 
         long offset = -Math.round(timeline.total("jours_par_seconde", t) * DAY);
+        float sucked = implosion(partial);
+        offset -= Math.round(6.25D * sucked * DAY);      // les jours continuent de défiler (2,5 par seconde)
         if (back > 0.0F) {
             // On rejoint la vraie heure par le chemin le plus court sur le cadran du jour.
             long shortest = Math.floorMod(offset + DAY / 2, DAY) - DAY / 2;
@@ -67,8 +69,19 @@ public final class HorlogeCiel {
         float in = (float) Mth.clamp((t - timeline.tremble()) / 3.0D, 0.0D, 1.0D) * (1.0F - back);
         float rain = Mth.lerp(in, realRain, (float) timeline.value("pluie", t));
         float thunder = Mth.lerp(in, realThunder, (float) timeline.value("orage", t));
+        if (sucked > 0.0F) {                     // l'orage redouble, et la pluie part avec le reste à la fin
+            rain = Mth.lerp(sucked, rain, 1.0F) * (1.0F - sucked * sucked * sucked * sucked);
+            thunder = Math.min(1.0F, thunder + sucked);
+        }
         level.rainLevel = level.oRainLevel = rain;
         level.thunderLevel = level.oThunderLevel = thunder;
+    }
+
+    /** Avancement de la condensation : 0 à la fin du rembobinage, 1 au « TK- ». */
+    static float implosion(float partial) {
+        HorlogePayload state = HorlogeClient.state();
+        if (state == null || state.departAge() < 0) return 0.0F;
+        return Mth.clamp((state.departAge() + partial) / HorlogeEvenement.DEPART_TICKS, 0.0F, 1.0F);
     }
 
     @SubscribeEvent
@@ -132,6 +145,9 @@ public final class HorlogeCiel {
             if (lastTime >= 0.0D && lastTime < strike && t >= strike && t - strike < 0.5D) strike(mc.level, player);
         }
         lastTime = t;
+        int end = HorlogeClient.state().departAge();
+        if (end >= HorlogeEvenement.DEPART_TICKS) return;
+        if (end >= 0 && end % 7 == 0) strike(mc.level, player);      // les éclairs s'accélèrent
 
         double strength = HorlogeClient.timeline().value("neige", t) * (1.0F - HorlogeClient.returnToNormal(0.0F));
         RandomSource random = mc.level.random;

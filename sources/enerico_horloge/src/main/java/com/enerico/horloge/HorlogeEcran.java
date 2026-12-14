@@ -8,12 +8,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 
-/** Effets posés sur l'écran : vignette qui bat, bandes de cinéma, flash blanc final. */
+/** Effets posés sur l'écran : vignette qui bat, bandes de cinéma, implosion. */
 @EventBusSubscriber(modid = EnericoHorloge.MOD_ID, value = Dist.CLIENT)
 public final class HorlogeEcran {
-    private static final double FLASH_RISE = 0.3D;      // secondes avant la fin
-    private static final float FLASH_FADE_TICKS = 30.0F;
-
     private HorlogeEcran() {}
 
     @SubscribeEvent
@@ -28,11 +25,19 @@ public final class HorlogeEcran {
         int width = gui.guiWidth(), height = gui.guiHeight();
         boolean leaving = state.departAge() >= 0;
 
-        if (!leaving) {
-            vignette(gui, width, height, (float) timeline.value("vignette", t)
-                    * (0.8F + 0.2F * Mth.sin((float) (timeline.total("pulsations", t) * Mth.TWO_PI))));
+        float u = HorlogeCiel.implosion(partial);
+        if (u < 1.0F) {
+            // 3 battements par seconde au maximum : au-delà, le clignotement devient dangereux pour les yeux.
+            double beats = leaving ? u * 7.5D : timeline.total("pulsations", t);
+            float throb = Mth.sin((float) (beats * Mth.TWO_PI));
+            vignette(gui, width, height, Math.max((float) timeline.value("vignette", t), u)
+                    * (0.8F + 0.2F * throb));
+            int glow = (int) (60 * u * Math.max(0.0F, throb));
+            if (glow > 3) gui.fill(0, 0, width, height, glow << 24 | 0xD8E4FF);
+            int dark = (int) (170 * u * u * u * u * u * u);      // le noir arrive juste avant le « TK- »
+            if (dark > 3) gui.fill(0, 0, width, height, dark << 24);
         }
-        if (HorlogeCamera.isFilming() && !leaving) {
+        if (HorlogeCamera.isFilming()) {
             int bar = (int) (height * 0.09F * Mth.clamp((float) t, 0.0F, 1.0F));
             gui.fill(0, 0, width, bar, 0xFF000000);
             gui.fill(0, height - bar, width, height, 0xFF000000);
@@ -40,15 +45,6 @@ public final class HorlogeEcran {
         }
         if (timeline.showTime() && !leaving) {
             gui.drawString(Minecraft.getInstance().font, String.format("Rembobinage %.1f s", t), 6, 6, 0xFFFFE08A);
-        }
-
-        // Flash blanc au sommet de la montée, qui s'efface pendant que tout redevient normal.
-        if (t >= timeline.duration() - 0.6D) {
-            float white = leaving
-                    ? 1.0F - (state.departAge() + partial) / FLASH_FADE_TICKS
-                    : (float) ((t - (timeline.duration() - FLASH_RISE)) / FLASH_RISE);
-            int alpha = (int) (255 * Mth.clamp(white, 0.0F, 1.0F));
-            if (alpha > 3) gui.fill(0, 0, width, height, alpha << 24 | 0xFFFFFF);
         }
     }
 

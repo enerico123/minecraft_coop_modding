@@ -86,5 +86,21 @@
         "attenuation_distance": 300
       }
     ]
+  },
+  "implosion": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:implosion",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tk": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:tk",
+        "attenuation_distance": 256
+      }
+    ]
   }
 }

@@ -32,6 +32,7 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Phase 3 côté serveur. Le vrai corps ne bouge pas : il est seulement intouchable et immobile pendant
@@ -138,6 +139,7 @@ public final class Reve {
             player.getFoodData().setSaturation(dormeur.saturation);
             player.setAirSupply(player.getMaxAirSupply());
             player.clearFire();
+            PacketDistributor.sendToPlayer(player, new RevePayload(dormeur.age));
         }
 
         for (UUID id : CHUTES.keySet().toArray(UUID[]::new)) {
