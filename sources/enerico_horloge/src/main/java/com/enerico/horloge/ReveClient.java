@@ -42,7 +42,7 @@ public final class ReveClient {
     private static int tickCount;
 
     private static final float BLACK_FROM = HorlogeEvenement.DEPART_TICKS;   // le « TK- »
-    private static final float BLACK_UNTIL = 90.0F;    // provisoire : le vide prendra la suite à l'étape 3
+    private static final float BLACK_UNTIL = 90.0F;    // puis le noir laisse voir le vide
     private static final float BLACK_FADE = 20.0F;
 
     private static int dreamAge = -1;
@@ -53,14 +53,19 @@ public final class ReveClient {
         dreamAge = payload.age();
     }
 
+    static int dreamAge() {
+        return dreamAge;
+    }
+
+    /** Aucun bruit du monde pendant tout le rêve. */
     static boolean isMuted() {
-        return dreamAge >= BLACK_FROM && dreamAge < BLACK_UNTIL;
+        return dreamAge >= BLACK_FROM;
     }
 
     /** Dans le noir, ni barre d'objets, ni vie, ni tchat. */
     @SubscribeEvent
     public static void onGuiLayer(RenderGuiLayerEvent.Pre event) {
-        if (dreamAge >= BLACK_FROM && dreamAge < BLACK_UNTIL) event.setCanceled(true);
+        if (dreamAge >= BLACK_FROM) event.setCanceled(true);
     }
 
     /** « TK- » : tout disparaît. Passe avant les autres dessins, pour laisser « passer » lisible. */

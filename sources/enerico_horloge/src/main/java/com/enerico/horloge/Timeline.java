@@ -24,7 +24,8 @@ import net.neoforged.fml.loading.FMLPaths;
 record Timeline(String json, double delayAfterTahhh, double duration, double radius,
                 double tremble, boolean showTime, int tint,
                 Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots,
-                double dreamDuration, double wakeAt, Shot implosion) {
+                double dreamDuration, double wakeAt, Shot implosion,
+                double revealAt, double cameraAt, double swimSpeed) {
 
     /** Un plan de caméra ; « from » et « to » : angle (degrés), distance, hauteur. */
     record Shot(double start, boolean aroundPlayer, double[] from, double[] to, boolean lookAtPlayer,
@@ -94,7 +95,9 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
                 Integer.parseInt(root.get("couleur_teinte").getAsString(), 16),
                 curves, lightning, root.get("montee_a").getAsDouble(), shots,
                 root.get("phase3_duree").getAsDouble(), root.get("phase3_reveil").getAsDouble(),
-                shot(root.getAsJsonObject("plan_implosion")));
+                shot(root.getAsJsonObject("plan_implosion")),
+                root.get("phase3_etoile").getAsDouble(), root.get("phase3_camera").getAsDouble(),
+                root.get("vitesse_nage").getAsDouble());
     }
 
     private static Shot shot(JsonObject shot) {
