@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "couscous_clone:block/chamber_module"
+    }
+  }
+}
