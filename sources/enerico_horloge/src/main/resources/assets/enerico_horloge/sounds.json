@@ -1,0 +1,90 @@
+{
+  "tac": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:tac",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "tahhh": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:tahhh",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "rewind": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:rewind",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "riser": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:riser",
+        "stream": true
+      }
+    ]
+  },
+  "wind": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:wind",
+        "stream": true
+      }
+    ]
+  },
+  "rain": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:rain",
+        "stream": true
+      }
+    ]
+  },
+  "birds": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:birds",
+        "stream": true
+      }
+    ]
+  },
+  "drone": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:drone",
+        "stream": true
+      }
+    ]
+  },
+  "swell": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:swell",
+        "stream": true
+      }
+    ]
+  },
+  "thunder": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:thunder_1",
+        "attenuation_distance": 300
+      },
+      {
+        "name": "enerico_horloge:thunder_2",
+        "attenuation_distance": 300
+      },
+      {
+        "name": "enerico_horloge:thunder_3",
+        "attenuation_distance": 300
+      }
+    ]
+  }
+}
