@@ -12,7 +12,7 @@
   "tooltip.couscous_clone.syringe_empty": "Right-click a living being to take its DNA (Shift + right-click: yourself)",
   "tooltip.couscous_clone.clone_inside": "Clone: %s",
   "tooltip.couscous_clone.net_full": "Right-click a block to release the clone",
-  "tooltip.couscous_clone.net_empty": "Right-click a finished cloning chamber to collect the clone",
+  "tooltip.couscous_clone.net_empty": "Right-click a living being to capture it, or a finished chamber to collect the clone",
   "message.couscous_clone.invalid_target": "Can't take DNA from that",
   "message.couscous_clone.cooldown": "Too soon! Try again in %s s",
   "message.couscous_clone.sampled": "DNA collected: %s",
@@ -60,5 +60,16 @@
   "gui.couscous_clone.slot_legs": "Legs",
   "gui.couscous_clone.slot_feet": "Feet",
   "gui.couscous_clone.slot_main": "Hand",
-  "gui.couscous_clone.slot_off": "Offhand"
+  "gui.couscous_clone.slot_off": "Offhand",
+  "tooltip.couscous_clone.captured": "Captured: %s",
+  "tooltip.couscous_clone.dna_copy_hint": "Right-click: copy the DNA (uses an empty syringe from your inventory)",
+  "message.couscous_clone.captured": "%s captured",
+  "message.couscous_clone.cannot_capture": "Can't capture that",
+  "message.couscous_clone.dna_copied": "DNA copied: %s",
+  "message.couscous_clone.copy_needs_empty": "You need an empty syringe in your inventory to copy",
+  "message.couscous_clone.order_return": "Heading back to my starting point.",
+  "message.couscous_clone.order_done_return": "Mission complete, heading back.",
+  "message.couscous_clone.needs_tool_return": "No suitable pickaxe left, heading back.",
+  "message.couscous_clone.arrived": "I'm back.",
+  "status.couscous_clone.returning": "Status: returning"
 }

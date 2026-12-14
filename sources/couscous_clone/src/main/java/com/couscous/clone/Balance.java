@@ -28,8 +28,8 @@ public final class Balance {
     // ===== Seringue =====
     /** Dégâts infligés à la cible lors du prélèvement (1.0 = un demi-coeur). Pas de dégâts sur les mobs multi-parties (dragon). */
     public static final float SAMPLE_DAMAGE = 1.0F;
-    public static final int SAMPLE_COOLDOWN_MOB_TICKS = 20 * 10;
-    public static final int SAMPLE_COOLDOWN_PLAYER_TICKS = 20 * 120;
+    public static final int SAMPLE_COOLDOWN_MOB_TICKS = 0;
+    public static final int SAMPLE_COOLDOWN_PLAYER_TICKS = 0;
     /** Entités qu'on ne peut pas prélever. */
     public static final Set<String> SAMPLE_BLACKLIST = Set.of("minecraft:armor_stand");
 
@@ -51,8 +51,8 @@ public final class Balance {
     public static final float PLAYER_TIME_MULTIPLIER = 1.5F;
 
     // ===== Clones (mobs) : anti-farm =====
-    public static final boolean CLONES_DROP_LOOT = false;
-    public static final boolean CLONES_DROP_XP = false;
+    public static final boolean CLONES_DROP_LOOT = true;
+    public static final boolean CLONES_DROP_XP = true;
 
     // ===== Clone de joueur =====
     public static final double CLONE_MAX_HEALTH = 20.0;
@@ -65,9 +65,14 @@ public final class Balance {
     /** Portée de minage du clone, en blocs. */
     public static final double REACH = 4.5;
     public static final float MINING_SPEED_MULTIPLIER = 1.0F;
-    public static final int MAX_VEIN_BLOCKS = 64;
-    public static final int MAX_VEIN_RADIUS = 8;
+    public static final int MAX_VEIN_BLOCKS = 128;
+    public static final int MAX_VEIN_RADIUS = 10;
     public static final int STUCK_TIMEOUT_TICKS = 20 * 10;
+    /** Portée (à travers les blocs) pour miner un filon, et rayon de détection des minerais autour du clone. */
+    public static final double VEIN_REACH = 8.0;
+    public static final int ORE_SCAN_RADIUS = 6;
+    /** Temps max pour revenir à son point de départ. */
+    public static final int RETURN_TIMEOUT_TICKS = 20 * 60;
 
     // ===== Calculs =====
     public record Cost(Item item, int count) {}

@@ -74,6 +74,8 @@ public class PlayerCloneEntity extends PathfinderMob {
     @Nullable
     private BlockPos nextColumn;
     private int orderVersion;
+    @Nullable
+    private BlockPos homePos;
 
     public PlayerCloneEntity(EntityType<? extends PlayerCloneEntity> type, Level level) {
         super(type, level);
@@ -253,12 +255,17 @@ public class PlayerCloneEntity extends PathfinderMob {
 
     // ===== Ordres =====
     public void giveOrder(OrderType type, int amount, Direction dir) {
+        if (type == OrderType.RETURN) {
+            startReturn(Component.translatable("message.couscous_clone.order_return"));
+            return;
+        }
         orderType = type;
         orderDir = dir;
         orderVersion++;
         getNavigation().stop();
         switch (type) {
             case MINE_FORWARD -> {
+                homePos = blockPosition();
                 nextColumn = blockPosition().relative(dir);
                 setRemaining(Math.max(1, Math.min(amount, Balance.MAX_MINE_BLOCKS)));
                 setStatus(CloneStatus.MINING);
@@ -293,6 +300,26 @@ public class PlayerCloneEntity extends PathfinderMob {
         orderType = OrderType.NONE;
         setStatus(CloneStatus.BLOCKED);
         notifyOwner(reason);
+    }
+
+    /** Revient sur ses pas jusqu'au point de départ de l'ordre de minage. */
+    public void startReturn(Component message) {
+        if (homePos == null) {
+            finishOrder(message);
+            return;
+        }
+        orderType = OrderType.RETURN;
+        orderVersion++;
+        nextColumn = null;
+        setRemaining(0);
+        getNavigation().stop();
+        setStatus(CloneStatus.RETURNING);
+        notifyOwner(message);
+    }
+
+    @Nullable
+    public BlockPos getHomePos() {
+        return homePos;
     }
 
     public OrderType getOrderType() {
@@ -391,6 +418,9 @@ public class PlayerCloneEntity extends PathfinderMob {
         tag.putInt("OrderType", orderType.ordinal());
         tag.putInt("OrderDir", orderDir.get3DDataValue());
         tag.putInt("OrderRemaining", getRemaining());
+        if (homePos != null) {
+            tag.putLong("OrderHome", homePos.asLong());
+        }
         if (nextColumn != null) {
             tag.putLong("OrderColumn", nextColumn.asLong());
         }
@@ -410,10 +440,12 @@ public class PlayerCloneEntity extends PathfinderMob {
         }
         setRemaining(tag.getInt("OrderRemaining"));
         nextColumn = tag.contains("OrderColumn") ? BlockPos.of(tag.getLong("OrderColumn")) : null;
+        homePos = tag.contains("OrderHome") ? BlockPos.of(tag.getLong("OrderHome")) : null;
         switch (orderType) {
             case MINE_FORWARD -> setStatus(CloneStatus.MINING);
             case FOLLOW -> setStatus(CloneStatus.FOLLOWING);
             case STAY -> setStatus(CloneStatus.STAYING);
+            case RETURN -> setStatus(CloneStatus.RETURNING);
             default -> setStatus(CloneStatus.IDLE);
         }
         orderVersion++;

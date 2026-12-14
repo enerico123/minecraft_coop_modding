@@ -1,7 +1,7 @@
 package com.couscous.clone.entity;
 
 public enum CloneStatus {
-    IDLE, MINING, MINING_VEIN, FOLLOWING, STAYING, NEEDS_TOOL, BLOCKED;
+    IDLE, MINING, MINING_VEIN, FOLLOWING, STAYING, NEEDS_TOOL, BLOCKED, RETURNING;
 
     public static CloneStatus byId(int id) {
         CloneStatus[] values = values();

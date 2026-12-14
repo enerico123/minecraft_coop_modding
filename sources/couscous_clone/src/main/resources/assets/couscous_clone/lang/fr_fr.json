@@ -12,7 +12,7 @@
   "tooltip.couscous_clone.syringe_empty": "Clic droit sur un être vivant pour prélever son ADN (Maj + clic droit : soi-même)",
   "tooltip.couscous_clone.clone_inside": "Clone : %s",
   "tooltip.couscous_clone.net_full": "Clic droit sur un bloc pour libérer le clone",
-  "tooltip.couscous_clone.net_empty": "Clic droit sur une chambre de clonage terminée pour récupérer le clone",
+  "tooltip.couscous_clone.net_empty": "Clic droit sur un être vivant pour le capturer, ou sur une chambre terminée pour récupérer le clone",
   "message.couscous_clone.invalid_target": "On ne peut pas prélever d'ADN sur ça",
   "message.couscous_clone.cooldown": "Trop tôt ! Réessaie dans %s s",
   "message.couscous_clone.sampled": "ADN prélevé : %s",
@@ -60,5 +60,16 @@
   "gui.couscous_clone.slot_legs": "Jambes",
   "gui.couscous_clone.slot_feet": "Pieds",
   "gui.couscous_clone.slot_main": "Main",
-  "gui.couscous_clone.slot_off": "Main 2"
+  "gui.couscous_clone.slot_off": "Main 2",
+  "tooltip.couscous_clone.captured": "Capturé : %s",
+  "tooltip.couscous_clone.dna_copy_hint": "Clic droit : copier l'ADN (consomme une seringue vide de l'inventaire)",
+  "message.couscous_clone.captured": "%s capturé",
+  "message.couscous_clone.cannot_capture": "Impossible de capturer ça",
+  "message.couscous_clone.dna_copied": "ADN copié : %s",
+  "message.couscous_clone.copy_needs_empty": "Il faut une seringue vide dans ton inventaire pour copier",
+  "message.couscous_clone.order_return": "Je reviens à mon point de départ.",
+  "message.couscous_clone.order_done_return": "Mission terminée, je reviens.",
+  "message.couscous_clone.needs_tool_return": "Plus de pioche adaptée, je reviens.",
+  "message.couscous_clone.arrived": "Je suis revenu.",
+  "status.couscous_clone.returning": "Statut : revient"
 }

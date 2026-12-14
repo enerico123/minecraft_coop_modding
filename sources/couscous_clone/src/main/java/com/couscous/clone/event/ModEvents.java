@@ -2,6 +2,7 @@ package com.couscous.clone.event;
 
 import com.couscous.clone.Balance;
 import com.couscous.clone.entity.PlayerCloneEntity;
+import com.couscous.clone.item.CloneNetItem;
 import com.couscous.clone.logic.DnaSampling;
 import com.couscous.clone.registry.ModAttachments;
 import com.couscous.clone.registry.ModEntities;
@@ -22,21 +23,27 @@ public final class ModEvents {
         event.put(ModEntities.PLAYER_CLONE.get(), PlayerCloneEntity.createAttributes().build());
     }
 
-    /** Seringue vide + clic droit sur une entité : prélèvement. */
+    /** Seringue vide : prélèvement d'ADN. Filet vide : capture de l'être vivant. */
     public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
         ItemStack held = event.getItemStack();
-        if (!held.is(ModItems.EMPTY_SYRINGE.get())) {
+        boolean syringe = held.is(ModItems.EMPTY_SYRINGE.get());
+        boolean net = held.is(ModItems.CLONE_NET.get());
+        if (!syringe && !net) {
             return;
         }
         boolean client = event.getLevel().isClientSide;
         event.setCancellationResult(InteractionResult.sidedSuccess(client));
         event.setCanceled(true);
         if (!client && event.getEntity() instanceof ServerPlayer player) {
-            DnaSampling.sample(player, event.getTarget(), event.getHand());
+            if (syringe) {
+                DnaSampling.sample(player, event.getTarget(), event.getHand());
+            } else {
+                CloneNetItem.capture(player, event.getTarget(), event.getHand());
+            }
         }
     }
 
-    /** Anti-farm : les mobs clonés ne lâchent ni loot ni XP. */
+    /** Réglable dans Balance : par défaut les mobs clonés lâchent loot et XP normalement. */
     public static void onLivingDrops(LivingDropsEvent event) {
         if (!Balance.CLONES_DROP_LOOT && event.getEntity().hasData(ModAttachments.CLONED)
                 && event.getEntity().getData(ModAttachments.CLONED)) {
