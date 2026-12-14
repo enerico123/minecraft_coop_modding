@@ -2,10 +2,16 @@ package com.enerico.horloge;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -26,6 +32,10 @@ public final class HorlogeCiel {
     private static ClientLevel faked;     // monde modifié pour l'image en cours, sinon null
     private static long realTime;
     private static float realRain, realOldRain, realThunder, realOldThunder;
+    private static double lastTime = -1.0D;
+    private static int boltId = -1000;
+    private static final BlockParticleOption LEAVES =
+            new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_LEAVES.defaultBlockState());
 
     private HorlogeCiel() {}
 
@@ -72,6 +82,27 @@ public final class HorlogeCiel {
         faked = null;
     }
 
+    /**
+     * Eclair visible seulement par ce joueur, sans feu ni dégâts. Son identifiant négatif évite
+     * de remplacer une vraie entité envoyée par le serveur.
+     */
+    private static void strike(ClientLevel level, Player player) {
+        RandomSource random = level.random;
+        // Plutôt devant le joueur, pour qu'il le voie.
+        double angle = (Minecraft.getInstance().gameRenderer.getMainCamera().getYRot()
+                + (random.nextDouble() - 0.5D) * 100.0D) * Mth.DEG_TO_RAD;
+        double distance = 20.0D + random.nextDouble() * 35.0D;
+        int x = Mth.floor(player.getX() - Math.sin(angle) * distance);
+        int z = Mth.floor(player.getZ() + Math.cos(angle) * distance);
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
+        if (bolt == null) return;
+        bolt.setId(boltId--);
+        bolt.moveTo(x + 0.5D, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z + 0.5D);
+        bolt.setVisualOnly(true);
+        level.addEntity(bolt);
+        HorlogeSons.thunder(bolt.getX(), bolt.getY(), bolt.getZ());
+    }
+
     /** Horizon violet qui monte avec la tension. */
     @SubscribeEvent
     public static void onFogColor(ViewportEvent.ComputeFogColor event) {
@@ -92,16 +123,35 @@ public final class HorlogeCiel {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         double t = HorlogeClient.rewindTime(0.0F);
-        if (mc.isPaused() || player == null || mc.level == null || t < 0.0D) return;
+        if (mc.isPaused()) return;
+        if (player == null || mc.level == null || t < 0.0D) {
+            lastTime = -1.0D;
+            return;
+        }
+        for (double strike : HorlogeClient.timeline().lightning()) {
+            if (lastTime >= 0.0D && lastTime < strike && t >= strike && t - strike < 0.5D) strike(mc.level, player);
+        }
+        lastTime = t;
 
         double strength = HorlogeClient.timeline().value("neige", t) * (1.0F - HorlogeClient.returnToNormal(0.0F));
         RandomSource random = mc.level.random;
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         for (int i = 0; i < (int) (90 * strength); i++) {
             mc.level.addParticle(ParticleTypes.SNOWFLAKE,
-                    player.getX() + (random.nextDouble() - 0.6D) * 30.0D,
-                    player.getY() + random.nextDouble() * 12.0D,
-                    player.getZ() + (random.nextDouble() - 0.55D) * 30.0D,
+                    eye.x + (random.nextDouble() - 0.6D) * 30.0D,
+                    eye.y + (random.nextDouble() - 0.3D) * 12.0D,
+                    eye.z + (random.nextDouble() - 0.55D) * 30.0D,
                     0.25D + random.nextDouble() * 0.25D, -0.08D, 0.08D);
+        }
+
+        // Feuilles et poussière emportées par le vent.
+        double wind = HorlogeClient.timeline().value("son_wind", t) * (1.0F - HorlogeClient.returnToNormal(0.0F));
+        for (int i = 0; i < (int) (14 * wind); i++) {
+            mc.level.addParticle(i % 2 == 0 ? LEAVES : ParticleTypes.WHITE_ASH,
+                    player.getX() - 8.0D + (random.nextDouble() - 0.5D) * 20.0D,
+                    player.getY() + random.nextDouble() * 5.0D,
+                    player.getZ() + (random.nextDouble() - 0.5D) * 24.0D,
+                    6.0D * wind, 1.0D, 1.5D * wind);
         }
     }
 }

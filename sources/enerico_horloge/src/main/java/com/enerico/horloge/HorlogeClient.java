@@ -86,6 +86,10 @@ public final class HorlogeClient {
         return (state.phase2Age() + (state.departAge() < 0 ? partial : 0.0F)) / 20.0D;
     }
 
+    static HorlogePayload state() {
+        return state;
+    }
+
     static Timeline timeline() {
         return timeline;
     }
@@ -186,8 +190,17 @@ public final class HorlogeClient {
                 tremble = (float) (rewind / timeline.tremble() * 2.5D * Math.sin(rewind * 55.0D));
             }
         }
+        float speed = 0.0F;      // tours par seconde, pour les traînées
+        float pulse = -1.0F;     // avancement de l'anneau en cours, -1 s'il n'y en a pas
+        float vibration = 0.0F;
+        if (rewind >= 0.0D && state.departAge() < 0) {
+            speed = (float) timeline.value("vitesse_aiguilles", rewind);
+            vibration = (float) timeline.value("vibration", rewind);
+            double beats = timeline.total("pulsations", rewind);
+            if (beats > 0.0D) pulse = (float) (beats - Math.floor(beats));
+        }
         HorlogeDessin dessin = new HorlogeDessin(state, partial, x, y, z, state.solY() - camera.y,
-                turns, tremble);
+                new HorlogeDessin.Rewind(turns, tremble, speed, pulse, vibration));
         dessin.solide(pose.last(), buffers.getBuffer(HorlogeDessin.SOLID));
         buffers.endBatch(HorlogeDessin.SOLID);
         dessin.lumiere(pose.last(), buffers.getBuffer(RenderType.lightning()));
@@ -210,11 +223,6 @@ public final class HorlogeClient {
     /** Eclair blanc doux au TAHHH. */
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post event) {
-        double rewind = rewindTime(0.0F);
-        if (rewind >= 0.0D && timeline.showTime() && state.departAge() < 0) {
-            event.getGuiGraphics().drawString(Minecraft.getInstance().font,
-                    String.format("Rembobinage %.1f s", rewind), 6, 6, 0xFFFFE08A);
-        }
         if (flashLeft <= 0) return;
         int alpha = 110 * flashLeft / FLASH_TICKS;
         event.getGuiGraphics().fill(0, 0, event.getGuiGraphics().guiWidth(), event.getGuiGraphics().guiHeight(),

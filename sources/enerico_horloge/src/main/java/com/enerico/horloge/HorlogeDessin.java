@@ -38,6 +38,10 @@ final class HorlogeDessin {
     private final float cx, cy, cz, groundY;
     private final float back;        // degrés parcourus à l'envers par la grande aiguille
     private final float tremble;     // hésitation des aiguilles, en degrés
+    private final Rewind rewind;
+
+    /** Ce que le rembobinage ajoute au dessin (tout à zéro, et pulse à -1, en phase 1). */
+    record Rewind(float turns, float tremble, float speed, float pulse, float vibration) {}
     private final float rightX, rightZ, upX, upZ;
 
     private PoseStack.Pose pose;
@@ -45,9 +49,10 @@ final class HorlogeDessin {
     private boolean solid;
 
     HorlogeDessin(HorlogePayload s, float partial, double x, double y, double z, double groundY,
-                  float turns, float tremble) {
-        this.back = turns * 360.0F;
-        this.tremble = tremble;
+                  Rewind rewind) {
+        this.rewind = rewind;
+        this.back = rewind.turns() * 360.0F;
+        this.tremble = rewind.tremble();
         this.time = s.age() + partial;
         this.since = s.beatAge() + partial;
         this.depart = s.departAge() < 0 ? -1.0F : s.departAge() + partial;
@@ -67,9 +72,10 @@ final class HorlogeDessin {
 
         // Recul du cadran à chaque coup.
         float thud = beat > 0 ? Mth.sin(since * 0.7F) * (float) Math.exp(-since * 0.18F) : 0.0F;
-        this.cx = (float) x;
-        this.cy = (float) y - thud * (finalBeat ? 3.5F : 1.6F);
-        this.cz = (float) z;
+        float shiver = rewind.vibration();
+        this.cx = (float) x + Mth.sin(time * 4.1F) * shiver;
+        this.cy = (float) y - thud * (finalBeat ? 3.5F : 1.6F) + Mth.sin(time * 5.3F) * shiver * 0.6F;
+        this.cz = (float) z + Mth.cos(time * 3.7F) * shiver;
         this.groundY = (float) groundY;
 
         float yaw = s.yaw() * Mth.DEG_TO_RAD;
@@ -175,6 +181,17 @@ final class HorlogeDessin {
         beam(width, argb(150, 0xFFF4D0));
         beam(width * 3.0F, argb(50, 0xFFB347));
 
+        trails();
+
+        // Anneaux de lumière qui partent de l'horloge, au rythme des pulsations.
+        if (rewind.pulse() >= 0.0F) {
+            float u = rewind.pulse();
+            float inner = 70.0F + 110.0F * u;
+            int color = argb(150 * (1.0F - u), 0xB48CFF);
+            ring(inner, inner + 7.0F, 2.0F, 0x00B48CFF, color, 72);
+            disc(0, 0, 20.0F + 20.0F * u, 7.0F, argb(120 * (1.0F - u), 0xC9A8FF));
+        }
+
         // Explosion de lumière quand elle disparaît.
         float burstStart = HorlogeEvenement.DEPART_TICKS * 0.7F;
         if (depart > burstStart) {
@@ -186,6 +203,25 @@ final class HorlogeDessin {
     }
 
     // ------------------------------------------------------------------ éléments
+
+    /** Traînées derrière les aiguilles quand elles tournent vite. */
+    private void trails() {
+        float strength = Mth.clamp((rewind.speed() - 0.4F) / 2.5F, 0.0F, 1.0F);
+        if (strength <= 0.0F || depart >= 0.0F) return;
+        float big = bigHandDeg() - back;
+        float small = -30.0F + 5.0F * notches() - back / 12.0F;
+        float step = Math.min(14.0F, rewind.speed() * 4.0F);    // l'aiguille recule : la traînée est devant
+        for (int i = 1; i <= 10; i++) {
+            float fade = strength * (1.0F - i / 11.0F);
+            ghost(big + i * step, 54, 2.6F, 5.3F, argb(150 * fade, 0xC9D8FF));
+            ghost(small + i * step / 6.0F, 30, 3.6F, 4.3F, argb(110 * fade, 0xFFD98A));
+        }
+    }
+
+    private void ghost(float angle, float length, float half, float relief, int color) {
+        quad(local(angle, -half * 0.8F, 8, relief), local(angle, half * 0.8F, 8, relief),
+                local(angle, half * 0.55F, length, relief), local(angle, -half * 0.55F, length, relief), color);
+    }
 
     /** Nombre de crans avancés, avec l'à-coup et son léger retour. */
     private float notches() {
