@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "couscous_clone:block/cloning_controller"
+  }
+}

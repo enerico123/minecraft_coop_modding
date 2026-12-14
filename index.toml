@@ -1,6 +1,10 @@
 hash-format = "sha256"
 
 [[files]]
+file = "jeveuxjustefairechier.txt"
+hash = "cda8852921f0158113e39133d8f66d6e9b31803852302d5eb441773c7dbc7e39"
+
+[[files]]
 file = "kubejs/assets/enerico_enclume/lang/en_us.json"
 hash = "17015b6a6747bdd6704cd8549e6a1c207900e3e6f6dd11bba178a2b6c92f4f9f"
 
@@ -56,6 +60,10 @@ hash = "ff201564539b907b512344a3be48e41f50333590aecdd4416e956e7b8a97e635"
 file = "mods/better-advanced-tooltips.pw.toml"
 hash = "03084ff4f74cedc1b8ac6c85a98842f75956fb4fa811d285d8ca7caa8d54da5d"
 metafile = true
+
+[[files]]
+file = "mods/couscous_clone-1.0.0.jar"
+hash = "35a049ef4360de6121667c4eb08d1ef34a16bf1a6659951bac3486e4d68843c5"
 
 [[files]]
 file = "mods/couscous_skills-1.0.0.jar"
