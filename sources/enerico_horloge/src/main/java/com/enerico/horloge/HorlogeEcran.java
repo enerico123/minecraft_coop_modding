@@ -19,6 +19,7 @@ public final class HorlogeEcran {
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post event) {
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        skipHint(event.getGuiGraphics());
         double t = HorlogeClient.rewindTime(partial);
         if (t < 0.0D) return;
         Timeline timeline = HorlogeClient.timeline();
@@ -35,9 +36,7 @@ public final class HorlogeEcran {
             int bar = (int) (height * 0.09F * Mth.clamp((float) t, 0.0F, 1.0F));
             gui.fill(0, 0, width, bar, 0xFF000000);
             gui.fill(0, height - bar, width, height, 0xFF000000);
-            String hint = "[" + HorlogeCamera.skipKeyName() + "] Passer";
-            gui.drawString(Minecraft.getInstance().font, hint,
-                    width - Minecraft.getInstance().font.width(hint) - 6, height - 12, 0x80FFFFFF);
+            skipHint(gui);   // redessinée par-dessus la bande noire
         }
         if (timeline.showTime() && !leaving) {
             gui.drawString(Minecraft.getInstance().font, String.format("Rembobinage %.1f s", t), 6, 6, 0xFFFFE08A);
@@ -51,6 +50,16 @@ public final class HorlogeEcran {
             int alpha = (int) (255 * Mth.clamp(white, 0.0F, 1.0F));
             if (alpha > 3) gui.fill(0, 0, width, height, alpha << 24 | 0xFFFFFF);
         }
+    }
+
+    private static void skipHint(GuiGraphics gui) {
+        if (!HorlogeCamera.showSkipHint()) return;
+        var font = Minecraft.getInstance().font;
+        String hint = "Maintiens [" + HorlogeCamera.skipKeyName() + "] pour passer";
+        int x = gui.guiWidth() - font.width(hint) - 6, y = gui.guiHeight() - 14;
+        gui.drawString(font, hint, x, y, 0xC0FFFFFF);
+        int filled = (int) (font.width(hint) * HorlogeCamera.skipProgress());
+        if (filled > 0) gui.fill(x, y + 10, x + filled, y + 12, 0xFFFFFFFF);
     }
 
     /** Bords assombris et violacés, plus épais quand la tension monte. */

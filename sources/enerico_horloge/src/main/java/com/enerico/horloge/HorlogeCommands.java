@@ -28,9 +28,12 @@ public final class HorlogeCommands {
                         .then(Commands.literal("start").executes(ctx -> start(ctx.getSource())))
                         .then(Commands.literal("skip").executes(ctx -> skip(ctx.getSource())))
                         .then(Commands.literal("phase2").executes(ctx -> rewind(ctx.getSource(), 0.0D)))
+                        .then(Commands.literal("phase3").executes(ctx -> dream(ctx.getSource(), 0.0D)))
+                        .then(Commands.literal("reveil")
+                                .executes(ctx -> dream(ctx.getSource(), Invocation.wakeTime())))
                         .then(Commands.literal("seek")
                                 .then(Commands.argument("secondes", DoubleArgumentType.doubleArg(0.0D, 600.0D))
-                                        .executes(ctx -> rewind(ctx.getSource(),
+                                        .executes(ctx -> seek(ctx.getSource(),
                                                 DoubleArgumentType.getDouble(ctx, "secondes")))))
                         .then(Commands.literal("timeline").executes(ctx -> exportTimeline(ctx.getSource())))
         );
@@ -50,6 +53,18 @@ public final class HorlogeCommands {
         BlockPos origin = BlockPos.containing(source.getPosition());
         Invocation.rewindAt(source.getLevel(), origin, source.getRotation().y, seconds);
         source.sendSuccess(() -> Component.literal("Rembobinage a " + seconds + " s."), true);
+        return 1;
+    }
+
+    /** Pendant le rêve, « seek » vise la phase 3 ; sinon la phase 2. */
+    private static int seek(CommandSourceStack source, double seconds) {
+        return Invocation.isDreamRunning() ? dream(source, seconds) : rewind(source, seconds);
+    }
+
+    private static int dream(CommandSourceStack source, double seconds) {
+        BlockPos origin = BlockPos.containing(source.getPosition());
+        Invocation.dreamAt(source.getLevel(), origin, source.getRotation().y, seconds);
+        source.sendSuccess(() -> Component.literal("Reve a " + seconds + " s."), true);
         return 1;
     }
 

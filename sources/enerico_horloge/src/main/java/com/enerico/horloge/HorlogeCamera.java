@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Caméra de la cinématique : les plans sont décrits dans la timeline. La caméra est un repère invisible
@@ -38,6 +39,10 @@ public final class HorlogeCamera {
     private static Entity camera;          // null hors cinématique
     private static CameraType previousType;
     private static boolean skipped;
+    private static final int HOLD_TICKS = 60;        // 3 s de maintien pour passer
+    private static final int HINT_TICKS = 100;       // l'indication reste 5 s
+    private static int held;
+    private static int sceneTicks;
     private static double lastTime;
     private static Vec3 position;
     private static float yaw, pitch, roll, shake;
@@ -55,6 +60,15 @@ public final class HorlogeCamera {
         return camera != null;
     }
 
+    /** L'indication « passer » : au début de la scène, et tant qu'on tient la touche. */
+    static boolean showSkipHint() {
+        return sceneTicks > 0 && (sceneTicks <= HINT_TICKS || held > 0);
+    }
+
+    static float skipProgress() {
+        return Math.min(1.0F, held / (float) HOLD_TICKS);
+    }
+
     static String skipKeyName() {
         return SKIP.getTranslatedKeyMessage().getString();
     }
@@ -62,7 +76,13 @@ public final class HorlogeCamera {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        boolean pressed = SKIP.consumeClick();
+        SKIP.consumeClick();
+        boolean dreaming = mc.player != null && Reve.isDreaming(mc.player);
+        boolean inScene = dreaming || (camera != null && leaving < 0.0F);
+        sceneTicks = inScene ? sceneTicks + 1 : 0;
+        held = inScene && SKIP.isDown() ? held + 1 : 0;
+        boolean pressed = held == HOLD_TICKS;
+        if (pressed) PacketDistributor.sendToServer(new PasserPayload());
         double t = HorlogeClient.rewindTime(0.0F);
         LocalPlayer player = mc.player;
 

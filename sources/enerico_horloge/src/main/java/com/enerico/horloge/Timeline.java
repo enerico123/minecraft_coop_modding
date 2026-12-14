@@ -23,7 +23,8 @@ import net.neoforged.fml.loading.FMLPaths;
  */
 record Timeline(String json, double delayAfterTahhh, double duration, double radius,
                 double tremble, boolean showTime, double returnSeconds, int tint,
-                Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots) {
+                Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots,
+                double dreamDuration, double wakeAt) {
 
     /** Un plan de caméra ; « from » et « to » : angle (degrés), distance, hauteur. */
     record Shot(double start, boolean aroundPlayer, double[] from, double[] to, boolean lookAtPlayer,
@@ -100,7 +101,8 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
                 root.get("afficher_chrono").getAsBoolean(),
                 root.get("retour_a_la_normale").getAsDouble(),
                 Integer.parseInt(root.get("couleur_teinte").getAsString(), 16),
-                curves, lightning, root.get("montee_a").getAsDouble(), shots);
+                curves, lightning, root.get("montee_a").getAsDouble(), shots,
+                root.get("phase3_duree").getAsDouble(), root.get("phase3_reveil").getAsDouble());
     }
 
     private static double[] numbers(JsonObject object, String name) {

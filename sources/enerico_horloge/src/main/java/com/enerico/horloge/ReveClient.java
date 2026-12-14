@@ -1,0 +1,137 @@
+package com.enerico.horloge;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+
+/** Les rêveurs vus du monde réel : ils flottent, endormis, entourés de poussière d'étoiles. */
+@EventBusSubscriber(modid = EnericoHorloge.MOD_ID, value = Dist.CLIENT)
+public final class ReveClient {
+    private static final float FLOAT_HEIGHT = 0.75F;    // hauteur du dos au-dessus du sol
+    private static final float HEAD_TURN = 38.0F;       // tête posée sur le côté
+    private static final float HEAD_DOWN = 14.0F;       // menton légèrement rentré
+
+    /** Orientation du corps figée au moment de l'endormissement : la souris ne fait plus tourner le dormeur. */
+    private static final Map<UUID, Float> SLEEP_YAW = new HashMap<>();
+
+    // Ce qu'on modifie le temps de dessiner le dormeur, pour le remettre juste après.
+    private static float bodyRot, bodyRotO, headRot, headRotO, xRot, xRotO, walk;
+    private static int tickCount;
+
+    private ReveClient() {}
+
+    /** Mon propre corps ne répond plus pendant le rêve. */
+    @SubscribeEvent
+    public static void onInput(MovementInputUpdateEvent event) {
+        if (!Reve.isDreaming(event.getEntity())) return;
+        Input input = event.getInput();
+        input.forwardImpulse = 0.0F;
+        input.leftImpulse = 0.0F;
+        input.up = input.down = input.left = input.right = false;
+        input.jumping = false;
+        input.shiftKeyDown = false;
+        if (event.getEntity() instanceof LocalPlayer player) {
+            player.setSprinting(false);
+            player.setDeltaMovement(Vec3.ZERO);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.isPaused()) return;
+        RandomSource random = mc.level.random;
+        for (Player player : mc.level.players()) {
+            if (!Reve.isDreaming(player)) {
+                SLEEP_YAW.remove(player.getUUID());
+                continue;
+            }
+            if (player.tickCount % 3 != 0) continue;
+            // Sa propre poussière en vue subjective gênerait : on ne la montre qu'en vue extérieure.
+            if (player == mc.player && mc.options.getCameraType().isFirstPerson()) continue;
+            mc.level.addParticle(ParticleTypes.END_ROD,
+                    player.getX() + (random.nextDouble() - 0.5D) * 2.2D,
+                    player.getY() + 0.3D + random.nextDouble() * 1.4D,
+                    player.getZ() + (random.nextDouble() - 0.5D) * 2.2D,
+                    0.0D, 0.01D, 0.0D);
+        }
+    }
+
+    /** En dernier : si un autre mod annule l'affichage, on ne laisse pas la pose empilée. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void beforePlayer(RenderPlayerEvent.Pre event) {
+        Player player = event.getEntity();
+        if (!Reve.isDreaming(player)) return;
+        PoseStack pose = event.getPoseStack();
+        float yaw = SLEEP_YAW.computeIfAbsent(player.getUUID(), id -> player.yBodyRot);
+        float breath = Mth.sin((player.tickCount + event.getPartialTick()) * 0.05F) * 0.025F;
+
+        bodyRot = player.yBodyRot;
+        bodyRotO = player.yBodyRotO;
+        headRot = player.yHeadRot;
+        headRotO = player.yHeadRotO;
+        xRot = player.getXRot();
+        xRotO = player.xRotO;
+        walk = player.walkAnimation.speed();
+        tickCount = player.tickCount;
+
+        player.yBodyRot = player.yBodyRotO = yaw;
+        player.yHeadRot = player.yHeadRotO = yaw + HEAD_TURN;
+        player.setXRot(HEAD_DOWN);
+        player.xRotO = HEAD_DOWN;
+        player.walkAnimation.setSpeed(0.0F);
+        player.tickCount = 0;           // fige le balancement des bras au repos
+
+        pose.pushPose();
+        // Allongé à plat sur le dos, autour du milieu du corps.
+        pose.translate(0.0F, FLOAT_HEIGHT + breath, 0.0F);
+        pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+        pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        pose.translate(0.0F, -0.9F, 0.0F);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void afterPlayer(RenderPlayerEvent.Post event) {
+        Player player = event.getEntity();
+        if (!Reve.isDreaming(player)) return;
+        event.getPoseStack().popPose();
+        player.yBodyRot = bodyRot;
+        player.yBodyRotO = bodyRotO;
+        player.yHeadRot = headRot;
+        player.yHeadRotO = headRotO;
+        player.setXRot(xRot);
+        player.xRotO = xRotO;
+        player.walkAnimation.setSpeed(walk);
+        player.tickCount = tickCount;
+    }
+
+    /** Le pseudo suivrait la pose et s'afficherait de travers : on le cache pendant le sommeil. */
+    @SubscribeEvent
+    public static void onNameTag(RenderNameTagEvent event) {
+        if (event.getEntity() instanceof Player player && Reve.isDreaming(player)) {
+            event.setCanRender(TriState.FALSE);
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package com.enerico.horloge;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -16,10 +17,12 @@ public class EnericoHorloge {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         // HorlogeClient n'est chargée que lorsqu'un paquet arrive, donc jamais sur le serveur.
-        event.registrar("2")
+        event.registrar("3")
                 .playToClient(HorlogePayload.TYPE, HorlogePayload.CODEC,
                         (payload, context) -> HorlogeClient.recevoir(payload))
                 .playToClient(TimelinePayload.TYPE, TimelinePayload.CODEC,
-                        (payload, context) -> HorlogeClient.recevoir(payload));
+                        (payload, context) -> HorlogeClient.recevoir(payload))
+                .playToServer(PasserPayload.TYPE, PasserPayload.CODEC,
+                        (payload, context) -> Invocation.passer((ServerPlayer) context.player()));
     }
 }
