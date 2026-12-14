@@ -12,8 +12,8 @@ public final class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUNDS =
             DeferredRegister.create(Registries.SOUND_EVENT, EnericoHorloge.MOD_ID);
 
-    public static final DeferredHolder<SoundEvent, SoundEvent> TAC = register("tac", HorlogeEntity.SOUND_RANGE);
-    public static final DeferredHolder<SoundEvent, SoundEvent> TAHHH = register("tahhh", HorlogeEntity.SOUND_RANGE);
+    public static final DeferredHolder<SoundEvent, SoundEvent> TAC = register("tac", HorlogeEvenement.SOUND_RANGE);
+    public static final DeferredHolder<SoundEvent, SoundEvent> TAHHH = register("tahhh", HorlogeEvenement.SOUND_RANGE);
 
     private ModSounds() {}
 

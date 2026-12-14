@@ -28,32 +28,39 @@ public final class Invocation {
     private static final int SCAN_INTERVAL_TICKS = 4;
     private static final double ITEM_PAIR_RADIUS = 2.5D;
 
-    private static HorlogeEntity current;
+    private static HorlogeEvenement current;   // l'horloge en cours, null s'il n'y en a pas
     private static List<BlockPos> protectedBlocks = List.of();
     private static int scanCounter;
 
     private Invocation() {}
 
     public static boolean isActive() {
-        return current != null && !current.isRemoved();
+        return current != null;
     }
 
     /** Lance manuellement l'horloge (commande /horloge start). */
     public static boolean startManual(ServerLevel level, BlockPos origin, float yaw) {
         if (isActive()) return false;
-        return spawnClock(level, origin, yaw, List.of());
+        spawnClock(level, origin, yaw, List.of());
+        return true;
     }
 
     /** Saute au prochain coup (/horloge skip). */
     public static boolean skipActive() {
-        if (!isActive() || !(current.level() instanceof ServerLevel server)) return false;
-        current.skipToNext(server);
+        if (!isActive()) return false;
+        current.skipToNext();
         return true;
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (isActive()) return;
+        if (isActive()) {
+            if (!current.tick()) {
+                current = null;
+                protectedBlocks = List.of();
+            }
+            return;
+        }
         if (++scanCounter % SCAN_INTERVAL_TICKS != 0) return;
 
         MinecraftServer server = event.getServer();
@@ -89,13 +96,14 @@ public final class Invocation {
         return false;
     }
 
+    /** Direction du regard du joueur face au totem : le 12 h de l'horloge se lit à l'endroit pour lui. */
     private static float totemYaw(ServerLevel level, Totem.Found totem) {
         BlockPos c = totem.center();
         Player nearest = level.getNearestPlayer(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5, 32.0D, false);
         if (totem.axis() == Direction.Axis.X) {
-            return (nearest != null && nearest.getZ() < c.getZ() + 0.5) ? 180.0F : 0.0F;
+            return (nearest != null && nearest.getZ() < c.getZ() + 0.5) ? 0.0F : 180.0F;
         }
-        return (nearest != null && nearest.getX() < c.getX() + 0.5) ? 90.0F : -90.0F;
+        return (nearest != null && nearest.getX() < c.getX() + 0.5) ? -90.0F : 90.0F;
     }
 
     private static Totem.Found findTotemNear(ServerLevel level, BlockPos origin) {
@@ -119,31 +127,17 @@ public final class Invocation {
         }
     }
 
-    private static boolean spawnClock(ServerLevel level, BlockPos origin, float yaw, List<BlockPos> blocks) {
-        HorlogeEntity horloge = EnericoHorloge.HORLOGE.get().create(level);
-        if (horloge == null) return false;
-
-        double targetY = origin.getY() + HorlogeEntity.CENTER_HEIGHT_ABOVE_ORIGIN;
-        double spawnY = targetY + HorlogeEntity.SPAWN_HEIGHT;
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
-            targetY = Math.min(targetY, HorlogeEntity.MAX_Y_BELOW_CLOUDS - 30.0D);
-            spawnY = Math.min(spawnY, HorlogeEntity.MAX_Y_BELOW_CLOUDS);
-        }
-        horloge.moveTo(origin.getX() + 0.5D, spawnY, origin.getZ() + 0.5D, yaw, 0.0F);
-        horloge.configure(spawnY, targetY);
-        if (!level.addFreshEntity(horloge)) return false;
-
-        current = horloge;
+    private static void spawnClock(ServerLevel level, BlockPos origin, float yaw, List<BlockPos> blocks) {
+        current = new HorlogeEvenement(level, origin, yaw);
         protectedBlocks = blocks;
         level.playSound(null, origin, SoundEvents.BELL_RESONATE, SoundSource.MASTER, 2.0F, 0.8F);
         level.sendParticles(ParticleTypes.END_ROD,
                 origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5,
                 30, 0.8, 0.8, 0.8, 0.05);
-        return true;
     }
 
     private static boolean isProtected(LevelAccessor level, BlockPos pos) {
-        return isActive() && current.level() == level && protectedBlocks.contains(pos);
+        return isActive() && current.level == level && protectedBlocks.contains(pos);
     }
 
     @SubscribeEvent
