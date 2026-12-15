@@ -47,6 +47,12 @@ public final class ModNetwork {
         OrderType type = OrderType.byId(payload.orderType());
         int amount = Math.max(1, Math.min(payload.amount(), Balance.MAX_MINE_BLOCKS));
         // Direction = là où le joueur regarde (à l'horizontale) au moment de l'ordre
-        clone.giveOrder(type, amount, player.getDirection());
+        Integer layer = null;
+        if (payload.hasLayer()) {
+            // borné aux limites réelles du monde
+            layer = Math.max(player.level().getMinBuildHeight() + 1,
+                    Math.min(payload.layerY(), player.level().getMaxBuildHeight() - 4));
+        }
+        clone.giveOrder(type, amount, player.getDirection(), layer);
     }
 }

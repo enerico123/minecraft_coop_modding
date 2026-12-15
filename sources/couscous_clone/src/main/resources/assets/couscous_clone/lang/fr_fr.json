@@ -71,5 +71,7 @@
   "message.couscous_clone.order_done_return": "Mission terminée, je reviens.",
   "message.couscous_clone.needs_tool_return": "Plus de pioche adaptée, je reviens.",
   "message.couscous_clone.arrived": "Je suis revenu.",
-  "status.couscous_clone.returning": "Statut : revient"
+  "status.couscous_clone.returning": "Statut : revient",
+  "gui.couscous_clone.layer": "Couche Y (vide = ici) :",
+  "message.couscous_clone.no_fill_blocks": "Trou devant moi, et je n'ai ni terre ni pierre à poser."
 }

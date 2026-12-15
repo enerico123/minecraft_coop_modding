@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
@@ -73,6 +74,16 @@ public final class Balance {
     public static final int ORE_SCAN_RADIUS = 6;
     /** Temps max pour revenir à son point de départ. */
     public static final int RETURN_TIMEOUT_TICKS = 20 * 60;
+
+    /** Blocs que le clone peut poser pour boucher un trou devant lui (dans son stockage). */
+    public static final Set<String> FILL_BLOCKS = Set.of(
+            "minecraft:dirt", "minecraft:coarse_dirt", "minecraft:cobblestone", "minecraft:stone",
+            "minecraft:cobbled_deepslate", "minecraft:deepslate", "minecraft:netherrack",
+            "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff");
+
+    public static boolean isFillBlock(ItemStack stack) {
+        return !stack.isEmpty() && FILL_BLOCKS.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    }
 
     // ===== Calculs =====
     public record Cost(Item item, int count) {}

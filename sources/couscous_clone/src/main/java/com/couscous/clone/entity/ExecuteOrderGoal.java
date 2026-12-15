@@ -20,6 +20,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -215,23 +218,10 @@ public class ExecuteOrderGoal extends Goal {
     private BlockPos pickTarget(ServerLevel level) {
         vein.removeIf(p -> level.getBlockState(p).isAir());
 
-        // 1) N'importe quel minerai à portée de détection : on vide tout le filon
-        if (vein.isEmpty() && --scanTimer <= 0) {
-            scanTimer = 10;
-            scanForOre(level);
-        }
-        if (!vein.isEmpty()) {
-            Vec3 eye = clone.getEyePosition();
-            BlockPos best = null;
-            double bestDist = Double.MAX_VALUE;
-            for (BlockPos p : vein) {
-                double d = p.distToCenterSqr(eye);
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = p;
-                }
-            }
-            return best;
+        // 1) Filon en cours : uniquement les blocs à portée (jamais de balade pour un minerai lointain)
+        BlockPos veinTarget = nearestVeinTarget();
+        if (veinTarget != null) {
+            return veinTarget;
         }
 
         // 2) Tunnel 1x2 devant
@@ -242,7 +232,9 @@ public class ExecuteOrderGoal extends Goal {
             return null;
         }
         BlockPos head = col.above();
-        BlockPos ahead = col.relative(dir);
+        // Couche demandée : on monte ou descend d'un cran par colonne (escalier) jusqu'à l'atteindre
+        int slope = clone.hasLayer() ? Integer.compare(clone.getLayerY(), col.getY()) : 0;
+        BlockPos ahead = col.relative(dir).offset(0, slope, 0);
 
         if (!level.getFluidState(col).isEmpty() || !level.getFluidState(head).isEmpty()
                 || !level.getFluidState(head.above()).isEmpty()
@@ -256,9 +248,29 @@ public class ExecuteOrderGoal extends Goal {
         if (!level.getBlockState(head).isAir()) {
             return head;
         }
+        // Escalier : il faut aussi dégager la hauteur de passage (3e bloc en descente, au-dessus de soi en montée)
+        int feetY = clone.blockPosition().getY();
+        BlockPos extra = null;
+        if (feetY > col.getY()) {
+            extra = col.above(2);
+        } else if (feetY < col.getY()) {
+            extra = clone.blockPosition().above(2);
+        }
+        if (extra != null && !level.getBlockState(extra).isAir()) {
+            return extra;
+        }
+        // Colonne dégagée : avant d'avancer, cherche un minerai à portée (les blocs du tunnel passent en premier)
+        if (--scanTimer <= 0) {
+            scanTimer = 5;
+            scanForOre(level);
+            BlockPos found = nearestVeinTarget();
+            if (found != null) {
+                return found;
+            }
+        }
         BlockPos floor = col.below();
         if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) {
-            clone.blockOrder(Component.translatable("message.couscous_clone.blocked_hole"));
+            tryFillHole(level, floor); // pose un bloc (ou stoppe l'ordre s'il n'en a pas)
             return null;
         }
 
@@ -266,7 +278,9 @@ public class ExecuteOrderGoal extends Goal {
         double cz = col.getZ() + 0.5;
         if (clone.position().distanceToSqr(cx, col.getY(), cz) < 0.9) {
             clone.setNextColumn(ahead);
-            clone.setRemaining(clone.getRemaining() - 1);
+            if (!clone.hasLayer() || col.getY() == clone.getLayerY()) {
+                clone.setRemaining(clone.getRemaining() - 1); // l'escalier vers la couche ne compte pas
+            }
             stuck = 0;
             return null;
         }
@@ -277,6 +291,29 @@ public class ExecuteOrderGoal extends Goal {
             clone.blockOrder(Component.translatable("message.couscous_clone.blocked_stuck"));
         }
         return null;
+    }
+
+    /** Bloc du filon le plus proche parmi ceux à portée ; si aucun, on oublie le filon (on le retrouvera en avançant). */
+    @Nullable
+    private BlockPos nearestVeinTarget() {
+        if (vein.isEmpty()) {
+            return null;
+        }
+        Vec3 eye = clone.getEyePosition();
+        double max = Balance.VEIN_REACH * Balance.VEIN_REACH;
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos p : vein) {
+            double d = p.distToCenterSqr(eye);
+            if (d <= max && d < bestDist) {
+                bestDist = d;
+                best = p;
+            }
+        }
+        if (best == null) {
+            vein.clear();
+        }
+        return best;
     }
 
     /** Cherche le minerai le plus proche (tag c:ores : vanilla et modés) autour du clone et repère son filon. */
@@ -291,7 +328,7 @@ public class ExecuteOrderGoal extends Goal {
                 continue;
             }
             double d = p.distToCenterSqr(eye);
-            if (d < bestDist) {
+            if (d <= Balance.VEIN_REACH * Balance.VEIN_REACH && d < bestDist) {
                 bestDist = d;
                 best = p.immutable();
             }
@@ -343,6 +380,24 @@ public class ExecuteOrderGoal extends Goal {
                 }
             }
         }
+    }
+
+    /** Boucle un trou devant soi avec de la terre ou de la pierre du stockage. */
+    private void tryFillHole(ServerLevel level, BlockPos floor) {
+        if (!level.getBlockState(floor).canBeReplaced()) {
+            clone.blockOrder(Component.translatable("message.couscous_clone.blocked_hole"));
+            return;
+        }
+        int slot = clone.findFillBlock();
+        if (slot < 0 || !(clone.getInventory().getItem(slot).getItem() instanceof BlockItem blockItem)) {
+            clone.blockOrder(Component.translatable("message.couscous_clone.no_fill_blocks"));
+            return;
+        }
+        level.setBlock(floor, blockItem.getBlock().defaultBlockState(), 3);
+        clone.getInventory().getItem(slot).shrink(1);
+        clone.getInventory().setChanged();
+        clone.swing(InteractionHand.MAIN_HAND);
+        level.playSound(null, floor, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
     }
 
     private static boolean touchesFluid(ServerLevel level, BlockPos pos) {
