@@ -22,8 +22,11 @@ import net.neoforged.fml.loading.FMLPaths;
  * (config/enerico_horloge/phase2.json s'il existe, sinon celui du mod) et l'envoie aux joueurs.
  */
 record Timeline(String json, double delayAfterTahhh, double duration, double radius,
-                double tremble, boolean showTime, double returnSeconds, int tint,
-                Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots) {
+                double tremble, boolean showTime, int tint,
+                Map<String, double[][]> curves, double[] lightning, double riserStart, List<Shot> shots,
+                double dreamDuration, double wakeAt, Shot implosion,
+                double revealAt, double cameraAt, double swimSpeed,
+                double[] pulses, double bloomAt, double musicAt) {
 
     /** Un plan de caméra ; « from » et « to » : angle (degrés), distance, hauteur. */
     record Shot(double start, boolean aroundPlayer, double[] from, double[] to, boolean lookAtPlayer,
@@ -82,15 +85,7 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
         for (int i = 0; i < lightning.length; i++) lightning[i] = strikes.get(i).getAsDouble();
 
         List<Shot> shots = new ArrayList<>();
-        for (var element : root.getAsJsonArray("plans")) {
-            JsonObject shot = element.getAsJsonObject();
-            shots.add(new Shot(shot.get("a").getAsDouble(),
-                    shot.get("autour").getAsString().equals("joueur"),
-                    numbers(shot, "de"), numbers(shot, "vers"),
-                    shot.get("vise").getAsString().equals("joueur"),
-                    shot.get("vise_hauteur").getAsDouble(),
-                    numbers(shot, "fov"), numbers(shot, "roulis")));
-        }
+        for (var element : root.getAsJsonArray("plans")) shots.add(shot(element.getAsJsonObject()));
 
         return new Timeline(root.toString(),
                 root.get("attente_apres_tahhh").getAsDouble(),
@@ -98,9 +93,23 @@ record Timeline(String json, double delayAfterTahhh, double duration, double rad
                 root.get("rayon_spectateurs").getAsDouble(),
                 root.get("tremblement_initial").getAsDouble(),
                 root.get("afficher_chrono").getAsBoolean(),
-                root.get("retour_a_la_normale").getAsDouble(),
                 Integer.parseInt(root.get("couleur_teinte").getAsString(), 16),
-                curves, lightning, root.get("montee_a").getAsDouble(), shots);
+                curves, lightning, root.get("montee_a").getAsDouble(), shots,
+                root.get("phase3_duree").getAsDouble(), root.get("phase3_reveil").getAsDouble(),
+                shot(root.getAsJsonObject("plan_implosion")),
+                root.get("phase3_etoile").getAsDouble(), root.get("phase3_camera").getAsDouble(),
+                root.get("vitesse_nage").getAsDouble(),
+                numbers(root, "phase3_pulsations"), root.get("phase3_eclosion").getAsDouble(),
+                root.get("phase3_eclosion").getAsDouble() - root.get("musique_a_l_eclosion").getAsDouble());
+    }
+
+    private static Shot shot(JsonObject shot) {
+        return new Shot(shot.get("a").getAsDouble(),
+                shot.get("autour").getAsString().equals("joueur"),
+                numbers(shot, "de"), numbers(shot, "vers"),
+                shot.get("vise").getAsString().equals("joueur"),
+                shot.get("vise_hauteur").getAsDouble(),
+                numbers(shot, "fov"), numbers(shot, "roulis"));
     }
 
     private static double[] numbers(JsonObject object, String name) {

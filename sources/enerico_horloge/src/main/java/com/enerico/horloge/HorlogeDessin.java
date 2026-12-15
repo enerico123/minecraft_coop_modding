@@ -53,7 +53,8 @@ final class HorlogeDessin {
         this.rewind = rewind;
         this.back = rewind.turns() * 360.0F;
         this.tremble = rewind.tremble();
-        this.time = s.age() + partial;
+        // Pendant la fin, le temps de l'horloge est arrêté.
+        this.time = s.departAge() < 0 ? s.age() + partial : s.age() - s.departAge();
         this.since = s.beatAge() + partial;
         this.depart = s.departAge() < 0 ? -1.0F : s.departAge() + partial;
         this.beat = s.beat();
@@ -62,10 +63,11 @@ final class HorlogeDessin {
         float arrive = Mth.clamp(time / 24.0F, 0.0F, 1.0F);
         float grow = 1.0F + 2.7F * cube(arrive - 1.0F) + 1.7F * square(arrive - 1.0F);   // dépasse un peu
         float spinning = 260.0F * cube(1.0F - arrive);
-        if (depart >= 0.0F) {
-            float u = Mth.clamp(depart / HorlogeEvenement.DEPART_TICKS, 0.0F, 1.0F);
-            spinning += 540.0F * u * u * u;
-            grow *= u < 0.6F ? 1.0F + 0.2F * u : 1.12F * (1.0F - square((u - 0.6F) / 0.4F));
+        // Implosion : un léger sursaut, puis une contraction de plus en plus rapide jusqu'au point.
+        float u = implosion();
+        if (u > 0.0F) {
+            spinning += 1080.0F * u * u * u;     // trois tours entiers : midi reste midi
+            grow *= (1.0F + 0.09F * Mth.sin(Math.min(1.0F, u / 0.2F) * Mth.PI)) * (1.0F - u * u * u);
         }
         this.scale = Math.max(0.001F, grow);
         this.spin = spinning;
@@ -192,14 +194,93 @@ final class HorlogeDessin {
             disc(0, 0, 20.0F + 20.0F * u, 7.0F, argb(120 * (1.0F - u), 0xC9A8FF));
         }
 
-        // Explosion de lumière quand elle disparaît.
-        float burstStart = HorlogeEvenement.DEPART_TICKS * 0.7F;
-        if (depart > burstStart) {
-            float u = Mth.clamp((depart - burstStart) / (HorlogeEvenement.DEPART_TICKS - burstStart), 0.0F, 1.0F);
-            // Dessinée à sa taille réelle, alors que le reste de l'horloge rétrécit.
-            float size = 110.0F * u / scale;
-            ring(0, size, 7.0F / scale, argb(230 * (1.0F - u), 0xFFF8E0), 0x00FFC060, 48);
+        float u = implosion();
+        if (u > 0.0F) suction(u);
+    }
+
+    private float implosion() {
+        return Mth.clamp(depart / HorlogeEvenement.DEPART_TICKS, 0.0F, 1.0F);
+    }
+
+    /**
+     * La lumière et la pluie aspirées vers le centre. Tout est dessiné à taille réelle (divisée par
+     * « scale »), alors que l'horloge elle-même rétrécit.
+     */
+    private void suction(float u) {
+        // Des centaines de traits de lumière qui tombent en spirale vers le centre, de tous les côtés.
+        for (int i = 0; i < 420; i++) {
+            float delay = noise(i, 1) * 0.55F;
+            float p = (u - delay) / (1.0F - delay);
+            if (p <= 0.0F || p >= 1.0F) continue;
+            float dy = noise(i, 2) * 2.0F - 1.0F;
+            float flat = Mth.sqrt(Math.max(0.0F, 1.0F - dy * dy));
+            float around = noise(i, 3) * Mth.TWO_PI + p * p * 5.0F;      // tout tourne dans le même sens
+            float head = (70.0F + noise(i, 4) * 140.0F) * (1.0F - p * p);
+            float length = 4.0F + 55.0F * p;
+            int rgb = i % 5 == 0 ? 0xFFD98A : i % 3 == 0 ? 0xB48CFF : 0xD8ECFF;
+            int color = argb(235 * Math.min(1.0F, p * 4.0F), rgb);
+            float half = 0.25F + 0.5F * noise(i, 5);
+            float[] from = orbit(around, flat, dy, head);
+            for (int k = 1; k <= 3; k++) {       // trois morceaux pour une traînée courbe
+                float[] to = orbit(around - k * 0.22F * p, flat, dy, head + length * k / 3.0F);
+                int near = fade(color, 1.0F - (k - 1) / 3.0F), far = fade(color, 1.0F - k / 3.0F);
+                blade(from, to, half, near, far);
+                from = to;
+            }
         }
+
+        // Ondes de choc à l'envers : elles se referment au lieu de s'ouvrir.
+        for (int i = 0; i < 3; i++) {
+            float p = u * 1.7F - i * 0.35F;
+            if (p <= 0.0F || p >= 1.0F) continue;
+            float radius = 210.0F * (1.0F - p * p) / scale;
+            ring(radius, radius + (4.0F + 10.0F * p) / scale, 2.0F / scale,
+                    argb(220 * p, 0xEAF4FF), 0x007FB8FF, 72);
+        }
+
+        // Le cœur, de plus en plus blanc et intense.
+        disc(0, 0, (3.0F + 15.0F * u) / scale, 8.0F / scale, argb(255 * u, 0xFFFFFF));
+        disc(0, 0, (18.0F + 40.0F * u * (1.0F - u)) / scale, 7.5F / scale, argb(170 * u, 0x9FCBFF));
+
+        // Juste avant le « TK- » : deux éclats en croix.
+        float flare = Mth.clamp((u - 0.82F) / 0.18F, 0.0F, 1.0F);
+        if (flare > 0.0F) {
+            float length = 150.0F * flare / scale, half = 1.6F * (1.0F - flare * 0.7F) / scale;
+            for (int i = 0; i < 4; i++) {
+                float a = i * 90.0F;
+                quad(local(a, -half, 0, 9.0F / scale), local(a, half, 0, 9.0F / scale),
+                        local(a, 0.05F, length, 9.0F / scale), local(a, -0.05F, length, 9.0F / scale),
+                        0xFFFFFFFF, 0xFFFFFFFF, 0x00CFE4FF, 0x00CFE4FF);
+            }
+        }
+    }
+
+    /** Point autour du centre de l'horloge, à taille réelle. */
+    private float[] orbit(float around, float flat, float dy, float radius) {
+        return new float[] {cx + Mth.cos(around) * flat * radius, cy + dy * radius, cz + Mth.sin(around) * flat * radius};
+    }
+
+    /** Morceau de traînée, fait de deux lames croisées pour être vu de partout. */
+    private void blade(float[] from, float[] to, float half, int near, int far) {
+        float dx = to[0] - from[0], dz = to[2] - from[2];
+        float flat = Mth.sqrt(dx * dx + dz * dz) + 1.0E-4F;
+        float ax = -dz / flat * half, az = dx / flat * half;
+        quad(new float[] {from[0] - ax, from[1], from[2] - az}, new float[] {from[0] + ax, from[1], from[2] + az},
+                new float[] {to[0] + ax, to[1], to[2] + az}, new float[] {to[0] - ax, to[1], to[2] - az},
+                near, near, far, far);
+        quad(new float[] {from[0], from[1] - half, from[2]}, new float[] {from[0], from[1] + half, from[2]},
+                new float[] {to[0], to[1] + half, to[2]}, new float[] {to[0], to[1] - half, to[2]},
+                near, near, far, far);
+    }
+
+    private static int fade(int color, float amount) {
+        return argb((color >>> 24) * amount, color & 0x00FFFFFF);
+    }
+
+    /** Hasard stable : la même valeur à chaque image pour le trait numéro « i ». */
+    private static float noise(int i, int salt) {
+        float v = Mth.sin(i * 12.9898F + salt * 78.233F) * 43758.547F;
+        return v - Mth.floor(v);
     }
 
     // ------------------------------------------------------------------ éléments
@@ -207,7 +288,7 @@ final class HorlogeDessin {
     /** Traînées derrière les aiguilles quand elles tournent vite. */
     private void trails() {
         float strength = Mth.clamp((rewind.speed() - 0.4F) / 2.5F, 0.0F, 1.0F);
-        if (strength <= 0.0F || depart >= 0.0F) return;
+        if (strength <= 0.0F) return;
         float big = bigHandDeg() - back;
         float small = -30.0F + 5.0F * notches() - back / 12.0F;
         float step = Math.min(14.0F, rewind.speed() * 4.0F);    // l'aiguille recule : la traînée est devant

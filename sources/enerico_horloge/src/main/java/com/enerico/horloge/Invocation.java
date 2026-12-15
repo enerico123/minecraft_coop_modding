@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
@@ -49,6 +50,25 @@ public final class Invocation {
     public static void rewindAt(ServerLevel level, BlockPos origin, float yaw, double seconds) {
         if (!isActive()) spawnClock(level, origin, yaw, List.of());
         current.allerA(seconds);
+    }
+
+    /** Commandes /horloge phase3, reveil et seek : la phase 3, à l'instant voulu. */
+    public static void dreamAt(ServerLevel level, BlockPos origin, float yaw, double seconds) {
+        if (!isActive()) spawnClock(level, origin, yaw, List.of());
+        current.rever(seconds);
+    }
+
+    public static boolean isDreamRunning() {
+        return isActive() && Reve.hasSleepers();
+    }
+
+    public static double wakeTime() {
+        return isActive() ? current.wakeAt() : Timeline.load().wakeAt();
+    }
+
+    /** Un joueur a passé la scène. */
+    static void passer(ServerPlayer player) {
+        if (isActive()) current.passer(player);
     }
 
     /** Saute au prochain coup (/horloge skip). */

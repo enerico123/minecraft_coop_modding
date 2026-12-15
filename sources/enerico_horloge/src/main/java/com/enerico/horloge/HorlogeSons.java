@@ -43,7 +43,7 @@ public final class HorlogeSons {
         if (mc.isPaused()) return;
         double t = HorlogeClient.rewindTime(0.0F);
         HorlogePayload state = HorlogeClient.state();
-        if (t < 0.0D || state.departAge() >= 0) {
+        if (t < 0.0D || state.departAge() >= HorlogeEvenement.DEPART_TICKS) {
             effects.forEach(mc.getSoundManager()::stop);
             effects.clear();
             lastTime = -1.0D;
@@ -67,6 +67,12 @@ public final class HorlogeSons {
             effects.removeIf(sound -> !mc.getSoundManager().isActive(sound));
             play(ModSounds.TAC.get(), state, (float) timeline.value("volume_tics", t),
                     (float) timeline.value("hauteur_tics", t));
+        }
+        // Condensation : les tics deviennent une mitraillette, de plus en plus forte et aiguë.
+        if (state.departAge() >= 0) {
+            float c = HorlogeCiel.implosion(0.0F);
+            effects.removeIf(sound -> !mc.getSoundManager().isActive(sound));
+            play(ModSounds.TAC.get(), state, 0.35F + 0.6F * c, 1.5F + 0.5F * c);
         }
         lastTime = t;
     }
@@ -123,20 +129,22 @@ public final class HorlogeSons {
         @Override
         public void tick() {
             double t = HorlogeClient.rewindTime(0.0F);
-            if (t < 0.0D) {
+            if (t < 0.0D || HorlogeClient.state().departAge() >= HorlogeEvenement.DEPART_TICKS) {
                 stop();
                 return;
             }
             Timeline timeline = HorlogeClient.timeline();
-            float target = (float) timeline.value("son_" + name, t) * (1.0F - HorlogeClient.returnToNormal(0.0F));
+            float target = (float) timeline.value("son_" + name, t);
             if (name.equals("birds")) {
                 // Les oiseaux ne chantent que pendant les passages de jour.
                 long day = Math.floorMod(Minecraft.getInstance().level.getDayTime()
                         - Math.round(timeline.total("jours_par_seconde", t) * 24000.0D), 24000L);
                 if (day > 12500L) target = 0.0F;
             }
-            this.volume = Mth.lerp(0.2F, this.volume, target);
-            if (name.equals("wind")) this.pitch = 1.0F + 0.35F * (float) timeline.value("neige", t);
+            float c = HorlogeCiel.implosion(0.0F);       // pendant la condensation, tout monte dans l'aigu
+            this.volume = Mth.lerp(0.2F, this.volume, Math.min(1.0F, target * (1.0F + 0.5F * c)));
+            float base = name.equals("wind") ? 1.0F + 0.35F * (float) timeline.value("neige", t) : 1.0F;
+            this.pitch = base * (1.0F + 0.9F * c);
         }
     }
 }

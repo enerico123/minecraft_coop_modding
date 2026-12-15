@@ -1,7 +1,12 @@
 package com.enerico.horloge;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -19,7 +24,7 @@ final class HorlogeEvenement {
     static final int FIRST_BEAT_DELAY_TICKS = 20;
     static final int BEAT_INTERVAL_TICKS = 50;
     static final int TICKS_TO_TAHHH = FIRST_BEAT_DELAY_TICKS + (TOTAL_BEATS - 1) * BEAT_INTERVAL_TICKS;
-    static final int DEPART_TICKS = 50;
+    static final int DEPART_TICKS = 50;             // la condensation, jusqu'au « TK- »
 
     /** Portée sonore (en blocs). */
     static final float SOUND_RANGE = 256.0F;
@@ -44,6 +49,8 @@ final class HorlogeEvenement {
     private int beatAge;
     private int departAge = -1;
     private int phase2Age = -1;
+    /** Ceux qui vivent le rembobinage et n'ont pas passé la scène : ils rêveront. */
+    private final Set<UUID> spectators = new HashSet<>();
     private final Timeline timeline = Timeline.load();
 
     HorlogeEvenement(ServerLevel level, BlockPos origin, float yaw) {
@@ -84,7 +91,7 @@ final class HorlogeEvenement {
         return targetY + DESCENT_HEIGHT * left * left;
     }
 
-    /** Avance d'un tick. Renvoie false quand l'horloge a disparu. */
+    /** Avance d'un tick. Renvoie false quand l'horloge a disparu et que tout le monde est réveillé. */
     boolean tick() {
         age++;
         beatAge++;
@@ -100,17 +107,19 @@ final class HorlogeEvenement {
 
         if (phase2Age >= 0 && departAge < 0 && phase2Age % 20 == 0) envoyerTimeline();
 
-        boolean alive = departAge < DEPART_TICKS;
+        boolean clockVisible = departAge <= DEPART_TICKS;
         // Au dernier tick on n'envoie plus rien : le client efface l'horloge tout seul.
-        if (alive) {
+        if (clockVisible) {
             PacketDistributor.sendToPlayersInDimension(level,
                     new HorlogePayload(x, currentY(), z, solY, yaw, age, beat, beatAge, departAge, phase2Age));
         }
-        return alive;
+        Reve.tick(level.getServer(), ticks(timeline.dreamDuration()));
+        return clockVisible || !Reve.isEmpty();
     }
 
     /** Saute au prochain coup (/horloge skip). */
     void skipToNext() {
+        if (Reve.hasSleepers()) Reve.avancerTous(ticks(timeline.wakeAt()));
         if (departAge >= 0) return;
         if (phase2Age >= 0) {
             finPhase2();
@@ -124,6 +133,11 @@ final class HorlogeEvenement {
 
     /** Commandes de test : se place directement à l'instant voulu du rembobinage. */
     void allerA(double seconds) {
+        Reve.annuler(level.getServer());
+        if (phase2Age < 0 || departAge >= 0) {
+            spectators.clear();
+            nearbyPlayers().forEach(player -> spectators.add(player.getUUID()));
+        }
         if (beat < TOTAL_BEATS) {
             beat = TOTAL_BEATS;
             beatAge = 100;          // le TAHHH est déjà passé
@@ -134,9 +148,41 @@ final class HorlogeEvenement {
         envoyerTimeline();
     }
 
-    /** Fin du rembobinage. C'est ici que la phase 3 se branchera. */
+    /** Fin du rembobinage : les spectateurs s'endorment. */
     private void finPhase2() {
-        partir();
+        departAge = 0;
+        level.players().stream().filter(player -> spectators.contains(player.getUUID())).forEach(Reve::commencer);
+    }
+
+    /** Commandes de test : phase 3 directement, à l'instant voulu. */
+    void rever(double seconds) {
+        if (seconds <= 0.0D || !Reve.hasSleepers()) {
+            // On (re)part de l'implosion : l'horloge revient à midi, au sommet du rembobinage.
+            Reve.annuler(level.getServer());
+            beat = TOTAL_BEATS;
+            beatAge = 100;
+            age = TICKS_TO_TAHHH;
+            phase2Age = ticks(timeline.duration()) - 1;
+            departAge = Math.min(ticks(seconds), DEPART_TICKS + 1);
+            envoyerTimeline();
+            nearbyPlayers().forEach(Reve::commencer);
+        }
+        Reve.placer(Math.min(ticks(seconds), ticks(timeline.dreamDuration()) - 1));
+    }
+
+    void passer(ServerPlayer player) {
+        spectators.remove(player.getUUID());
+        Reve.avancer(player.getUUID(), ticks(timeline.wakeAt()));
+    }
+
+    double wakeAt() {
+        return timeline.wakeAt();
+    }
+
+    private java.util.List<ServerPlayer> nearbyPlayers() {
+        return level.players().stream()
+                .filter(player -> Math.hypot(player.getX() - x, player.getZ() - z) <= timeline.radius())
+                .toList();
     }
 
     private void envoyerTimeline() {
@@ -156,11 +202,6 @@ final class HorlogeEvenement {
         } else {
             play(ModSounds.TAC.get(), 1.0F, 1.0F);
         }
-    }
-
-    private void partir() {
-        departAge = 0;
-        play(SoundEvents.BEACON_DEACTIVATE, 10.0F, 0.5F);
     }
 
     private void play(SoundEvent sound, float volume, float pitch) {

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Caméra de la cinématique : les plans sont décrits dans la timeline. La caméra est un repère invisible
@@ -38,6 +39,10 @@ public final class HorlogeCamera {
     private static Entity camera;          // null hors cinématique
     private static CameraType previousType;
     private static boolean skipped;
+    private static final int HOLD_TICKS = 60;        // 3 s de maintien pour passer
+    private static final int HINT_TICKS = 100;       // l'indication reste 5 s
+    private static int held;
+    private static int sceneTicks;
     private static double lastTime;
     private static Vec3 position;
     private static float yaw, pitch, roll, shake;
@@ -55,6 +60,15 @@ public final class HorlogeCamera {
         return camera != null;
     }
 
+    /** L'indication « passer » : au début de la scène, et tant qu'on tient la touche. */
+    static boolean showSkipHint() {
+        return sceneTicks > 0 && (sceneTicks <= HINT_TICKS || held > 0);
+    }
+
+    static float skipProgress() {
+        return Math.min(1.0F, held / (float) HOLD_TICKS);
+    }
+
     static String skipKeyName() {
         return SKIP.getTranslatedKeyMessage().getString();
     }
@@ -62,7 +76,13 @@ public final class HorlogeCamera {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        boolean pressed = SKIP.consumeClick();
+        SKIP.consumeClick();
+        boolean dreaming = mc.player != null && Reve.isDreaming(mc.player);
+        boolean inScene = dreaming || (camera != null && leaving < 0.0F);
+        sceneTicks = inScene ? sceneTicks + 1 : 0;
+        held = inScene && SKIP.isDown() ? held + 1 : 0;
+        boolean pressed = held == HOLD_TICKS;
+        if (pressed) PacketDistributor.sendToServer(new PasserPayload());
         double t = HorlogeClient.rewindTime(0.0F);
         LocalPlayer player = mc.player;
 
@@ -79,12 +99,13 @@ public final class HorlogeCamera {
         lastTime = t;
 
         if (camera != null && leaving < 0.0F) {
-            boolean over = t < 0.0D || HorlogeClient.state().departAge() >= 0;
+            boolean over = t < 0.0D || HorlogeClient.state().departAge() >= HorlogeEvenement.DEPART_TICKS;
             if (pressed || player.hurtTime > 0) skipped = true;
             if (over || skipped) leaving = 0.0F;
         } else if (camera != null) {
             if (++leaving >= EXIT_TICKS) stop();
-        } else if (t >= 0.0D && !skipped && HorlogeClient.state().departAge() < 0 && canFilm(player)) {
+        } else if (t >= 0.0D && !skipped && HorlogeClient.state().departAge() < 10
+                && canFilm(player)) {
             start(mc, player);
         }
     }
@@ -152,6 +173,15 @@ public final class HorlogeCamera {
         }
         float u = (float) Mth.clamp((t - shot.start()) / Math.max(0.1D, end - shot.start()), 0.0D, 1.0D);
         float ease = u * u * (3.0F - 2.0F * u);
+        if (state.departAge() >= 0) {
+            // La fin repart exactement d'où le dernier plan s'est arrêté, et recule à toute vitesse.
+            Timeline.Shot last = timeline.shots().get(timeline.shots().size() - 1);
+            Timeline.Shot wide = timeline.implosion();
+            shot = new Timeline.Shot(0.0D, false, last.to(), wide.to(), false, 0.0D,
+                    new double[] {last.fov()[1], wide.fov()[1]}, new double[] {last.roll()[1], wide.roll()[1]});
+            u = HorlogeCiel.implosion(partial);
+            ease = 1.0F - (1.0F - u) * (1.0F - u) * (1.0F - u);
+        }
 
         Vec3 clock = new Vec3(state.x(), state.y(), state.z());
         Vec3 base = shot.aroundPlayer() ? player.getPosition(partial) : clock;
@@ -192,8 +222,8 @@ public final class HorlogeCamera {
             float fade = leaving < 0.0F ? 1.0F : 1.0F - Mth.clamp((leaving + partial) / EXIT_TICKS, 0.0F, 1.0F);
             event.setRoll(event.getRoll() + roll * fade);
         }
-        if (t < 0.0D || HorlogeClient.state().departAge() >= 0) return;
-        shake = (float) HorlogeClient.timeline().value("secousse", t);
+        if (t < 0.0D || HorlogeClient.state().departAge() >= HorlogeEvenement.DEPART_TICKS) return;
+        shake = (float) HorlogeClient.timeline().value("secousse", t) + 1.2F * HorlogeCiel.implosion(partial);
         float time = (float) (t * 20.0D);
         event.setPitch(event.getPitch() + Mth.sin(time * 2.3F) * shake);
         event.setYaw(event.getYaw() + Mth.cos(time * 1.7F) * shake * 0.7F);
