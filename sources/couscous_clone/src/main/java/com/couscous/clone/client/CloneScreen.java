@@ -20,6 +20,7 @@ public class CloneScreen extends AbstractContainerScreen<CloneMenu> {
     private static final int PANEL_W = 84;
 
     private EditBox amountBox;
+    private EditBox layerBox;
 
     public CloneScreen(CloneMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -32,18 +33,22 @@ public class CloneScreen extends AbstractContainerScreen<CloneMenu> {
     protected void init() {
         super.init();
         int px = leftPos + imageWidth + 6;
-        amountBox = new EditBox(font, px, topPos + 22, PANEL_W - 4, 18, Component.empty());
+        int w = PANEL_W - 4;
+        amountBox = new EditBox(font, px, topPos + 30, w, 16, Component.empty());
         amountBox.setFilter(s -> s.matches("\\d{0,4}"));
         amountBox.setValue(String.valueOf(Balance.DEFAULT_MINE_BLOCKS));
         addRenderableWidget(amountBox);
+        layerBox = new EditBox(font, px, topPos + 62, w, 16, Component.empty());
+        layerBox.setFilter(s -> s.matches("-?\\d{0,4}"));
+        addRenderableWidget(layerBox);
         addRenderableWidget(Button.builder(Component.translatable("gui.couscous_clone.order_mine"), b -> send(OrderType.MINE_FORWARD))
-                .bounds(px, topPos + 44, PANEL_W - 4, 20).build());
+                .bounds(px, topPos + 84, w, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.couscous_clone.order_follow"), b -> send(OrderType.FOLLOW))
-                .bounds(px, topPos + 68, PANEL_W - 4, 20).build());
+                .bounds(px, topPos + 106, w, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.couscous_clone.order_stay"), b -> send(OrderType.STAY))
-                .bounds(px, topPos + 92, PANEL_W - 4, 20).build());
+                .bounds(px, topPos + 128, w, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.couscous_clone.order_stop"), b -> send(OrderType.NONE))
-                .bounds(px, topPos + 116, PANEL_W - 4, 20).build());
+                .bounds(px, topPos + 150, w, 20).build());
     }
 
     private void send(OrderType type) {
@@ -53,7 +58,15 @@ public class CloneScreen extends AbstractContainerScreen<CloneMenu> {
         } catch (NumberFormatException ignored) {
             // garde la valeur par défaut
         }
-        PacketDistributor.sendToServer(new CloneOrderPayload(menu.containerId, type.ordinal(), amount));
+        boolean hasLayer = false;
+        int layer = 0;
+        try {
+            layer = Integer.parseInt(layerBox.getValue());
+            hasLayer = true;
+        } catch (NumberFormatException ignored) {
+            // champ vide : on mine à la hauteur actuelle
+        }
+        PacketDistributor.sendToServer(new CloneOrderPayload(menu.containerId, type.ordinal(), amount, hasLayer, layer));
     }
 
     @Override
@@ -62,8 +75,9 @@ public class CloneScreen extends AbstractContainerScreen<CloneMenu> {
             onClose();
             return true;
         }
-        if (amountBox != null && amountBox.isFocused() && amountBox.canConsumeInput()) {
-            amountBox.keyPressed(keyCode, scanCode, modifiers);
+        EditBox box = amountBox != null && amountBox.isFocused() ? amountBox : (layerBox != null && layerBox.isFocused() ? layerBox : null);
+        if (box != null && box.canConsumeInput()) {
+            box.keyPressed(keyCode, scanCode, modifiers);
             return true; // empêche la touche inventaire de fermer l'écran pendant la saisie
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
@@ -85,16 +99,17 @@ public class CloneScreen extends AbstractContainerScreen<CloneMenu> {
         }
         // Panneau d'ordres à droite
         int px = leftPos + imageWidth + 2;
-        g.fill(px, topPos + 4, px + PANEL_W + 4, topPos + 176, 0xFF1E1E1E);
-        g.fill(px + 1, topPos + 5, px + PANEL_W + 3, topPos + 175, 0xFFC6C6C6);
+        g.fill(px, topPos + 4, px + PANEL_W + 4, topPos + 206, 0xFF1E1E1E);
+        g.fill(px + 1, topPos + 5, px + PANEL_W + 3, topPos + 205, 0xFFC6C6C6);
         g.drawString(font, Component.translatable("gui.couscous_clone.orders"), px + 4, topPos + 9, DARK, false);
-        g.drawString(font, Component.translatable("gui.couscous_clone.amount"), px + 4, topPos + 142, DARK, false);
+        g.drawString(font, Component.translatable("gui.couscous_clone.amount"), px + 4, topPos + 20, DARK, false);
+        g.drawString(font, Component.translatable("gui.couscous_clone.layer"), px + 4, topPos + 52, DARK, false);
 
         PlayerCloneEntity clone = menu.getClone();
         if (clone != null) {
-            g.drawString(font, Component.translatable(clone.getStatus().translationKey()), px + 4, topPos + 152, DARK, false);
+            g.drawString(font, Component.translatable(clone.getStatus().translationKey()), px + 4, topPos + 176, DARK, false);
             if (clone.getRemaining() > 0) {
-                g.drawString(font, Component.translatable("gui.couscous_clone.remaining", clone.getRemaining()), px + 4, topPos + 162, DARK, false);
+                g.drawString(font, Component.translatable("gui.couscous_clone.remaining", clone.getRemaining()), px + 4, topPos + 187, DARK, false);
             }
         }
     }

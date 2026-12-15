@@ -35,6 +35,7 @@ public class CouscousClone {
 
         modBus.addListener(ModEvents::onAttributes);
         modBus.addListener(ModNetwork::register);
+        modBus.addListener(ModEvents::onTickets);
         NeoForge.EVENT_BUS.addListener(ModEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(ModEvents::onLivingDrops);
         NeoForge.EVENT_BUS.addListener(ModEvents::onLivingXp);

@@ -71,5 +71,7 @@
   "message.couscous_clone.order_done_return": "Mission complete, heading back.",
   "message.couscous_clone.needs_tool_return": "No suitable pickaxe left, heading back.",
   "message.couscous_clone.arrived": "I'm back.",
-  "status.couscous_clone.returning": "Status: returning"
+  "status.couscous_clone.returning": "Status: returning",
+  "gui.couscous_clone.layer": "Layer Y (empty = here):",
+  "message.couscous_clone.no_fill_blocks": "There's a hole ahead and I have no dirt or stone to place."
 }

@@ -76,6 +76,8 @@ public class PlayerCloneEntity extends PathfinderMob {
     private int orderVersion;
     @Nullable
     private BlockPos homePos;
+    private boolean hasLayer;
+    private int layerY;
 
     public PlayerCloneEntity(EntityType<? extends PlayerCloneEntity> type, Level level) {
         super(type, level);
@@ -254,7 +256,7 @@ public class PlayerCloneEntity extends PathfinderMob {
     }
 
     // ===== Ordres =====
-    public void giveOrder(OrderType type, int amount, Direction dir) {
+    public void giveOrder(OrderType type, int amount, Direction dir, @Nullable Integer layer) {
         if (type == OrderType.RETURN) {
             startReturn(Component.translatable("message.couscous_clone.order_return"));
             return;
@@ -266,6 +268,8 @@ public class PlayerCloneEntity extends PathfinderMob {
         switch (type) {
             case MINE_FORWARD -> {
                 homePos = blockPosition();
+                hasLayer = layer != null;
+                layerY = layer != null ? layer : 0;
                 nextColumn = blockPosition().relative(dir);
                 setRemaining(Math.max(1, Math.min(amount, Balance.MAX_MINE_BLOCKS)));
                 setStatus(CloneStatus.MINING);
@@ -315,6 +319,25 @@ public class PlayerCloneEntity extends PathfinderMob {
         getNavigation().stop();
         setStatus(CloneStatus.RETURNING);
         notifyOwner(message);
+    }
+
+    /** Couche (Y des pieds) à laquelle miner, si demandée. */
+    public boolean hasLayer() {
+        return hasLayer;
+    }
+
+    public int getLayerY() {
+        return layerY;
+    }
+
+    /** Index (dans le stockage) d'un bloc posable pour boucher un trou, ou -1. */
+    public int findFillBlock() {
+        for (int i = EQUIP_SLOTS; i < TOTAL_SLOTS; i++) {
+            if (Balance.isFillBlock(inventory.getItem(i))) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Nullable
@@ -421,6 +444,8 @@ public class PlayerCloneEntity extends PathfinderMob {
         if (homePos != null) {
             tag.putLong("OrderHome", homePos.asLong());
         }
+        tag.putBoolean("OrderHasLayer", hasLayer);
+        tag.putInt("OrderLayer", layerY);
         if (nextColumn != null) {
             tag.putLong("OrderColumn", nextColumn.asLong());
         }
@@ -441,6 +466,8 @@ public class PlayerCloneEntity extends PathfinderMob {
         setRemaining(tag.getInt("OrderRemaining"));
         nextColumn = tag.contains("OrderColumn") ? BlockPos.of(tag.getLong("OrderColumn")) : null;
         homePos = tag.contains("OrderHome") ? BlockPos.of(tag.getLong("OrderHome")) : null;
+        hasLayer = tag.getBoolean("OrderHasLayer");
+        layerY = tag.getInt("OrderLayer");
         switch (orderType) {
             case MINE_FORWARD -> setStatus(CloneStatus.MINING);
             case FOLLOW -> setStatus(CloneStatus.FOLLOWING);

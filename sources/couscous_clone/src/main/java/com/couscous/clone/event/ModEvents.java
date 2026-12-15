@@ -8,9 +8,13 @@ import com.couscous.clone.registry.ModAttachments;
 import com.couscous.clone.registry.ModEntities;
 import com.couscous.clone.registry.ModItems;
 
+import com.couscous.clone.CouscousClone;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
+import net.neoforged.neoforge.common.world.chunk.TicketController;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
@@ -18,6 +22,14 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 public final class ModEvents {
     private ModEvents() {}
+
+    /** Charge les chunks autour d'un clone au travail, même sans joueur à proximité. */
+    public static final TicketController CHUNKS =
+            new TicketController(ResourceLocation.fromNamespaceAndPath(CouscousClone.MODID, "clone_chunks"));
+
+    public static void onTickets(RegisterTicketControllersEvent event) {
+        event.register(CHUNKS);
+    }
 
     public static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.PLAYER_CLONE.get(), PlayerCloneEntity.createAttributes().build());
