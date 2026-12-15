@@ -45,12 +45,15 @@ public final class ReveClient {
     private static final float BLACK_UNTIL = 90.0F;    // puis le noir laisse voir le vide
     private static final float BLACK_FADE = 20.0F;
 
+    private static final String MUSIC_TITLE = "Tame Impala - Nangs";
+
     private static int dreamAge = -1;
 
     private ReveClient() {}
 
     static void recevoir(RevePayload payload) {
-        dreamAge = payload.age();
+        // On ne se recale que sur un vrai saut (début, passer, seek).
+        if (dreamAge < 0 || Math.abs(payload.age() - dreamAge) > 20) dreamAge = payload.age();
     }
 
     static int dreamAge() {
@@ -68,11 +71,25 @@ public final class ReveClient {
         if (dreamAge >= BLACK_FROM) event.setCanceled(true);
     }
 
+    /** Le nom du morceau, en bas à gauche, quelques secondes après l'éclosion. */
+    private static void musicTitle(net.minecraft.client.gui.GuiGraphics gui, double seconds) {
+        Timeline timeline = ReveVide.timeline();
+        if (timeline == null) return;
+        double since = seconds - timeline.bloomAt() - 1.0D;
+        float shown = (float) Mth.clamp(Math.min(since / 1.5D, (8.0D - since) / 1.5D), 0.0D, 1.0D);
+        int alpha = (int) (200 * shown);
+        if (alpha > 4) {
+            gui.drawString(Minecraft.getInstance().font, MUSIC_TITLE, 8, gui.guiHeight() - 16,
+                    alpha << 24 | 0xFFFFFF, false);
+        }
+    }
+
     /** « TK- » : tout disparaît. Passe avant les autres dessins, pour laisser « passer » lisible. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onGui(RenderGuiEvent.Post event) {
         if (dreamAge < 0) return;
         float age = dreamAge + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        musicTitle(event.getGuiGraphics(), age / 20.0D);
         if (age < BLACK_FROM || age >= BLACK_UNTIL + BLACK_FADE) return;
         int alpha = (int) (255 * Mth.clamp((BLACK_UNTIL + BLACK_FADE - age) / BLACK_FADE, 0.0F, 1.0F));
         var gui = event.getGuiGraphics();
@@ -100,6 +117,7 @@ public final class ReveClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !Reve.isDreaming(mc.player)) dreamAge = -1;
         if (mc.level == null || mc.isPaused()) return;
+        if (dreamAge >= 0) dreamAge++;
         RandomSource random = mc.level.random;
         for (Player player : mc.level.players()) {
             if (!Reve.isDreaming(player)) {

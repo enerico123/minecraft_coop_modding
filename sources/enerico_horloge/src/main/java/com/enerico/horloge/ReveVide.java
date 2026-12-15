@@ -62,6 +62,25 @@ public final class ReveVide {
 
     private ReveVide() {}
 
+    private static Vec3 lastEye = Vec3.ZERO;            // œil virtuel de la dernière image
+
+    static Timeline timeline() {
+        return timeline;
+    }
+
+    static float moving() {
+        return moving;
+    }
+
+    static Vec3 starCenter() {
+        return star == null ? Vec3.ZERO : star.add(0.0D, 1.0D, 0.0D);
+    }
+
+    /** Un point du vide, placé autour de la vraie tête du joueur : le son vient du bon côté. */
+    static Vec3 toWorld(Vec3 virtual) {
+        return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().add(virtual.subtract(lastEye));
+    }
+
     /** Vrai quand le monde n'est plus là (à partir du « TK- »). */
     static boolean isShowing() {
         return ReveClient.dreamAge() >= HorlogeEvenement.DEPART_TICKS;
@@ -108,6 +127,8 @@ public final class ReveVide {
             if (keys.keyJump.isDown()) wish = wish.add(0.0D, 0.8D, 0.0D);
             if (keys.keyShift.isDown()) wish = wish.add(0.0D, -0.8D, 0.0D);
         }
+        float panic = ReveReveil.ramp(ReveReveil.since(age), 2.0D, 4.0D);
+        if (panic > 0.0F) wish = Vec3.ZERO;             // on ne contrôle plus rien
         double top = timeline.swimSpeed() / 20.0D;
         if (wish.lengthSqr() > 1.0E-4D) velocity = velocity.add(wish.normalize().scale(top * (1.0D - DRAG)));
         velocity = velocity.scale(DRAG);
@@ -124,7 +145,7 @@ public final class ReveVide {
         previousMoving = moving;
         moving += ((float) Mth.clamp(velocity.length() / top, 0.0D, 1.0D) - moving) * 0.08F;
         previousStroke = stroke;
-        stroke += 0.06F + 0.07F * moving;
+        stroke += 0.06F + 0.07F * moving + 0.16F * panic;
         previousBodyYaw = bodyYaw;
         bodyYaw = Mth.rotLerp(0.12F, bodyYaw, player.getYRot());
     }
@@ -192,12 +213,17 @@ public final class ReveVide {
         Vec3 left = new Vec3(camera.getLeftVector());
         Vec3 up = new Vec3(camera.getUpVector());
 
+        double since = ReveReveil.since(age);
+        float shake = 0.09F * ReveReveil.ramp(since, 4.0D, 10.0D);      // la chute secoue la vue
+
         // Des yeux du personnage à la vue d'épaule, en glissant.
         Vec3 eye = body.add(0.0D, 1.45D, 0.0D)
                 .add(look.scale(-SHOULDER_BACK * arrive))
                 .add(left.scale(-SHOULDER_RIGHT * arrive))
-                .add(up.scale(SHOULDER_UP * arrive));
+                .add(up.scale(SHOULDER_UP * arrive + Math.sin(age * 37.0D) * shake))
+                .add(left.scale(Math.cos(age * 29.0D) * shake));
 
+        lastEye = eye;
         FogRenderer.setupNoFog();
         Matrix4fStack view = RenderSystem.getModelViewStack();
         view.pushMatrix();
@@ -216,11 +242,14 @@ public final class ReveVide {
         VertexConsumer glow = buffers.getBuffer(RenderType.lightning());
         ReveLumieres lights = new ReveLumieres(pose.last(), glow, eye, camera);
         float time = ticks + partial;
-        Vec3 center = star.add(0.0D, 1.0D, 0.0D);
+        Vec3 center = starCenter();
+        lights.listen(age - timeline.musicAt());
+        lights.wake(since);
         lights.nebulae(center, timeline, age, time);
         lights.dust(timeline, age, arrive, time);
         lights.field(center, body, timeline, age, time);
         lights.star(center, timeline, age, arrive, time);
+        lights.dawn();
         buffers.endBatch(RenderType.lightning());
 
         view.popMatrix();
@@ -244,7 +273,18 @@ public final class ReveVide {
         float lookPitch = player.getViewXRot(partial);
         float tilt = 10.0F + (55.0F + lookPitch * 0.6F) * m;          // il s'allonge quand il avance
 
+        double since = ReveReveil.since((ReveClient.dreamAge() + partial) / 20.0D);
+        float agitated = ReveReveil.ramp(since, 2.0D, 3.5D);
+        float doggy = ReveReveil.ramp(since, 3.8D, 4.8D);
+        float windmill = ReveReveil.ramp(since, 6.2D, 7.0D);
+        m = Mth.lerp(agitated, m, 1.0F);                        // nage de plus en plus agitée
+        tilt = Mth.lerp(doggy, Mth.lerp(agitated, tilt, 45.0F), 28.0F);
+        tilt = Mth.lerp(windmill, tilt, 4.0F);                  // debout, à pédaler dans le vide
+
         animate(model, time, phase, m, tilt, lookPitch);
+        if (doggy > 0.0F) paddle(model, time, doggy);
+        if (windmill > 0.0F) windmill(model, time, windmill);
+        dress(model);
 
         pose.pushPose();
         pose.translate(at.x, at.y + Mth.sin(time * 0.045F) * 0.09F, at.z);
@@ -286,6 +326,38 @@ public final class ReveVide {
         set(model.rightLeg, Mth.lerp(m, drift + 0.08F, kick), 0.0F, 0.06F);
         set(model.leftLeg, Mth.lerp(m, -drift - 0.05F, -kick), 0.0F, -0.06F);
 
+    }
+
+    /** La nage du petit chien : mains devant, qui moulinent vite et court. */
+    private static void paddle(PlayerModel<AbstractClientPlayer> model, float time, float weight) {
+        float beat = time * 0.85F;
+        blend(model.rightArm, -1.45F + Mth.sin(beat) * 0.55F, 0.10F + Mth.cos(beat) * 0.18F, weight);
+        blend(model.leftArm, -1.45F - Mth.sin(beat) * 0.55F, -0.10F + Mth.cos(beat) * 0.18F, weight);
+        blend(model.rightLeg, -0.35F - Mth.sin(beat) * 0.6F, 0.08F, weight);
+        blend(model.leftLeg, -0.35F + Mth.sin(beat) * 0.6F, -0.08F, weight);
+        blend(model.head, -0.45F, 0.0F, weight);
+    }
+
+    /** La panique : les bras font des tours complets et les jambes courent dans le vide. */
+    private static void windmill(PlayerModel<AbstractClientPlayer> model, float time, float weight) {
+        float turn = time * 0.95F;
+        blend(model.rightArm, -turn, 0.45F, weight);
+        blend(model.leftArm, -turn + Mth.PI * 0.8F, -0.45F, weight);
+        blend(model.rightLeg, Mth.sin(time * 1.05F) * 1.15F, 0.14F, weight);
+        blend(model.leftLeg, -Mth.sin(time * 1.05F) * 1.15F, -0.14F, weight);
+        blend(model.head, 0.55F * Mth.sin(time * 0.22F), Mth.sin(time * 0.7F) * 0.25F, weight);
+    }
+
+    /** Passe d'une pose à l'autre par le plus court chemin, sans faire tourner le membre à l'envers. */
+    private static void blend(ModelPart part, float x, float z, float weight) {
+        float turn = x - part.xRot;
+        turn -= Mth.TWO_PI * Math.round(turn / Mth.TWO_PI);
+        part.xRot += turn * weight;
+        part.zRot += (z - part.zRot) * weight;
+    }
+
+    /** La deuxième couche du skin suit les membres. */
+    private static void dress(PlayerModel<AbstractClientPlayer> model) {
         model.hat.copyFrom(model.head);
         model.jacket.copyFrom(model.body);
         model.rightSleeve.copyFrom(model.rightArm);

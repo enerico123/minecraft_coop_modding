@@ -102,5 +102,73 @@
         "attenuation_distance": 256
       }
     ]
+  },
+  "star_hum": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:star_hum"
+      }
+    ]
+  },
+  "star_beat": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:star_beat"
+      }
+    ]
+  },
+  "music_dream": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:music_dream",
+        "stream": true
+      }
+    ]
+  },
+  "twinkle": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:twinkle_1"
+      },
+      {
+        "name": "enerico_horloge:twinkle_2"
+      }
+    ]
+  },
+  "heartbeat": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:heartbeat"
+      }
+    ]
+  },
+  "fall_whoosh": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:fall_whoosh"
+      }
+    ]
+  },
+  "gasp": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:gasp"
+      }
+    ]
+  },
+  "land_thud": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:land_thud"
+      }
+    ]
+  },
+  "music_dream_muffled": {
+    "sounds": [
+      {
+        "name": "enerico_horloge:music_dream_muffled",
+        "stream": true
+      }
+    ]
   }
 }

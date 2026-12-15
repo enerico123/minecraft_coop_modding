@@ -45,6 +45,8 @@
   "_etoile": "les trois battements, puis l'éclosion (secondes)",
   "phase3_pulsations": [9.0, 10.5, 12.0],
   "phase3_eclosion": 13.5,
+  "_musique": "instant du morceau qui doit tomber pile sur l'éclosion (secondes)",
+  "musique_a_l_eclosion": 5.0,
   "plan_implosion": {"a": 0.0, "autour": "horloge", "de": [180, 150, -52], "vers": [180, 100, -40], "vise": "horloge", "vise_hauteur": 0, "fov": [74, 46], "roulis": [0, 0]},
   "_effets": "vignette 0 à 1 ; secousse en degrés ; pulsations par seconde ; vibration de l'horloge en blocs",
   "vignette": [[0.0, 0.0], [2.0, 0.25], [8.0, 0.3], [14.0, 0.5], [20.0, 0.75], [24.0, 1.0]],

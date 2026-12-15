@@ -24,3 +24,10 @@ Sons Pixabay fournis par Enric, découpés et convertis en OGG.
 |---|---|
 | implosion | implosion (extrait joué à l'envers) |
 | tk | tk (début) |
+| star_hum | star_hum (mis en boucle) |
+| star_beat | star_pulse_heart (un battement) |
+| music_dream | **Tame Impala, « Nangs » : protégé, test local uniquement, ne pas publier** |
+| twinkle_1, twinkle_2 | twinkle_1, twinkle_2 (amplifiés) |
+| heartbeat | heartbeat (un battement) |
+| fall_whoosh, gasp, land_thud | mêmes noms |
+| music_dream_muffled | **Nangs, version étouffée : protégé, test local uniquement** |
