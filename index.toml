@@ -90,6 +90,11 @@ file = "mods/enerico_relance-0.1.0.jar"
 hash = "79e10f72f8b830aca65fd2d19370140bbb6adf2b8d23f213113e1cfb78f460c6"
 
 [[files]]
+file = "mods/jei.pw.toml"
+hash = "ceae33d762a9e4d3fda14f576fec5d00f93983cbfdee6aef27fe24e009937d78"
+metafile = true
+
+[[files]]
 file = "mods/kubejs.pw.toml"
 hash = "be9f3f981dd69822b4a3e5ab6fd677ec69a4e01dcf66c62e239b6ef65f31f0fd"
 metafile = true
@@ -97,6 +102,11 @@ metafile = true
 [[files]]
 file = "mods/mateo_miguel-0.1.0.jar"
 hash = "63fefd843805cea6e45007dde40501b6afbdd65e51bc637cf81a2b4c03e79c79"
+
+[[files]]
+file = "mods/mezzconfig.pw.toml"
+hash = "a09eb54213f40143d6620fdbac4268c6b03d0863f5a6b7e2d794dc52e86de9f8"
+metafile = true
 
 [[files]]
 file = "mods/player-animation-library.pw.toml"
