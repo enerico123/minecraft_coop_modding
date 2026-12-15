@@ -1,10 +1,6 @@
 hash-format = "sha256"
 
 [[files]]
-file = "jeveuxjustefairechier.txt"
-hash = "cda8852921f0158113e39133d8f66d6e9b31803852302d5eb441773c7dbc7e39"
-
-[[files]]
 file = "kubejs/assets/enerico_enclume/lang/en_us.json"
 hash = "17015b6a6747bdd6704cd8549e6a1c207900e3e6f6dd11bba178a2b6c92f4f9f"
 
@@ -70,8 +66,16 @@ file = "mods/couscous_skills-1.0.0.jar"
 hash = "7e692e751d19212c2dbfa3f5bda3efd98cb2cd9f43d40899a3396c744e9ffeb3"
 
 [[files]]
+file = "mods/enerico_concert-0.1.0.jar"
+hash = "ec1b3bd8c27f29eeee65de543b668ff7f2203d5caf1e4b9d377ffc22df5976f9"
+
+[[files]]
 file = "mods/enerico_divinite-0.1.0.jar"
 hash = "350dd4e0a1fbe3b69a4d477765ac4a55c1994bda5c642729dab1b1bfc808c5a5"
+
+[[files]]
+file = "mods/enerico_horloge-0.2.0.jar"
+hash = "e31953a21a40b06ef26567c4d9e36cfb4f7405bf6ec419500edc2270e8c7329c"
 
 [[files]]
 file = "mods/enerico_kamehameha-0.1.0.jar"
