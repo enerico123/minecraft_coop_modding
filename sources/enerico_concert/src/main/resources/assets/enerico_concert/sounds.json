@@ -1,0 +1,8 @@
+{
+  "concert": {
+    "category": "record",
+    "sounds": [
+      { "name": "enerico_concert:concert", "stream": true, "attenuation_distance": 170 }
+    ]
+  }
+}
