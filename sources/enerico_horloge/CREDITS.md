@@ -31,3 +31,5 @@ Sons Pixabay fournis par Enric, découpés et convertis en OGG.
 | heartbeat | heartbeat (un battement) |
 | fall_whoosh, gasp, land_thud | mêmes noms |
 | music_dream_muffled | **Nangs, version étouffée : protégé, test local uniquement** |
+
+Le `.jar` publié dans `mods/` ne contient pas les deux fichiers « Nangs » : ils ne sont ni dans git ni dans le pack.

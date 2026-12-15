@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
@@ -46,6 +47,8 @@ public final class ReveClient {
     private static final float BLACK_FADE = 20.0F;
 
     private static final String MUSIC_TITLE = "Tame Impala - Nangs";
+    private static final ResourceLocation MUSIC_FILE =
+            ResourceLocation.fromNamespaceAndPath(EnericoHorloge.MOD_ID, "sounds/music_dream.ogg");
 
     private static int dreamAge = -1;
 
@@ -74,7 +77,7 @@ public final class ReveClient {
     /** Le nom du morceau, en bas à gauche, quelques secondes après l'éclosion. */
     private static void musicTitle(net.minecraft.client.gui.GuiGraphics gui, double seconds) {
         Timeline timeline = ReveVide.timeline();
-        if (timeline == null) return;
+        if (timeline == null || Minecraft.getInstance().getResourceManager().getResource(MUSIC_FILE).isEmpty()) return;
         double since = seconds - timeline.bloomAt() - 1.0D;
         float shown = (float) Mth.clamp(Math.min(since / 1.5D, (8.0D - since) / 1.5D), 0.0D, 1.0D);
         int alpha = (int) (200 * shown);
