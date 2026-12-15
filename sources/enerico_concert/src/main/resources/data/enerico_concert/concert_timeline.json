@@ -1,0 +1,105 @@
+{
+  "_aide": "Timeline du concert. Copie ce fichier dans config/enerico_concert/concert.json pour le modifier sans recompiler (seules les cles presentes sont remplacees). Relu a chaque /concert start et /concert seek. Temps en secondes depuis le debut de la musique. 1 mesure = 4 temps = 1,714 s.",
+
+  "bpm": 140.04,
+  "premier_temps": 0.18,
+  "duree": 222.0,
+  "decalage_audio": 0.0,
+  "portee_rendu": 300,
+  "portee_son": 165,
+  "assombrissement": 0.78,
+  "stroboscopes_max_hz": 9.5,
+  "brume": 1.0,
+
+  "_scenes": "Chaque scene a son identite. couches : A = formations de lasers du haut (elles SAUTENT sur chaque accent de la musique), B = melodie (faisceaux dont la hauteur suit la note), C = basse (lasers du sol, longueur et angle suivent la basse), D = lyres (changent de cible a chaque claquement aigu), E = tours verticales (suivent la basse). poses : formations de A (parallele v x eventail converge large ciel croix_ciel bas). strobo : aucun, accent (sur les claquements), montee. ecrans : spectre pulse tunnel arc damier noir. palette : teintes en degres (-1 = blanc) ou arc_en_ciel.",
+  "scenes": [
+    { "nom": "Ouverture", "debut": 0.0, "fin": 13.9, "intensite": 0.45, "couches": "BE",
+      "poses": ["ciel"], "ecrans": ["spectre"], "palette": [225, 255], "motif": 4,
+      "strobo": "aucun", "brume": 0.8, "vitesse": 0.6 },
+
+    { "nom": "Premier souffle", "debut": 13.9, "fin": 48.2, "intensite": 0.7, "couches": "ABC",
+      "poses": ["parallele", "v", "eventail", "x"], "ecrans": ["spectre", "pulse"], "palette": [190, 300, 230], "motif": 2,
+      "strobo": "aucun", "strobo_fin_phrase": true, "brume": 0.8, "vitesse": 0.7, "flash_phrase": true },
+
+    { "nom": "Brume", "debut": 48.2, "fin": 75.6, "intensite": 0.5, "couches": "BDE",
+      "poses": ["ciel"], "ecrans": ["arc", "spectre"], "palette": [28, 285, 340], "motif": 4,
+      "strobo": "aucun", "brume": 1.0, "vitesse": 0.5 },
+
+    { "nom": "Montee", "debut": 75.6, "fin": 92.7, "intensite": 0.6, "couches": "ACD",
+      "poses": ["large", "v", "x", "converge"], "ecrans": ["pulse", "tunnel"], "palette": [200, 280, 320], "motif": 2,
+      "strobo": "montee", "brume": 1.0, "vitesse": 0.9, "montee": true },
+
+    { "nom": "Silence", "debut": 92.7, "fin": 96.16, "intensite": 0.25, "couches": "E",
+      "poses": ["ciel"], "ecrans": ["noir"], "palette": [-1], "motif": 8,
+      "strobo": "aucun", "brume": 1.2, "vitesse": 0.3 },
+
+    { "nom": "Drop", "debut": 96.16, "fin": 118.4, "intensite": 1.0, "couches": "ABCDE",
+      "poses": ["parallele", "x", "v", "large", "eventail", "converge", "bas", "croix_ciel"], "ecrans": ["pulse", "tunnel", "damier", "spectre"],
+      "palette": [330, 190, 260, 140], "motif": 2, "strobo": "accent", "brume": 1.0, "vitesse": 1.1, "flash_phrase": true },
+
+    { "nom": "Descente", "debut": 118.4, "fin": 123.6, "intensite": 0.5, "couches": "BE",
+      "poses": ["ciel"], "ecrans": ["arc"], "palette": [350], "motif": 2,
+      "strobo": "aucun", "brume": 1.2, "vitesse": 0.45 },
+
+    { "nom": "Basse", "debut": 123.6, "fin": 144.1, "intensite": 0.85, "couches": "ACD",
+      "poses": ["bas", "parallele", "x", "large"], "ecrans": ["tunnel", "damier", "pulse"],
+      "palette": [350, 285, 320, 15], "motif": 2, "strobo": "accent", "brume": 1.0, "vitesse": 0.9 },
+
+    { "nom": "Lumiere", "debut": 144.1, "fin": 168.1, "intensite": 0.9, "couches": "ABD",
+      "poses": ["eventail", "croix_ciel", "v", "parallele"], "ecrans": ["arc", "spectre", "pulse"],
+      "palette": [], "arc_en_ciel": true, "motif": 2, "strobo": "aucun", "strobo_fin_phrase": true, "brume": 0.9, "vitesse": 1.0, "flash_phrase": true },
+
+    { "nom": "Apotheose", "debut": 168.1, "fin": 190.4, "intensite": 1.0, "couches": "ABCDE",
+      "poses": ["x", "eventail", "large", "v", "converge", "ciel"], "ecrans": ["tunnel", "pulse", "damier", "spectre"],
+      "palette": [], "arc_en_ciel": true, "motif": 1, "strobo": "accent", "brume": 1.0, "vitesse": 1.2, "flash_phrase": true },
+
+    { "nom": "Souffle", "debut": 190.4, "fin": 192.1, "intensite": 0.4, "couches": "E",
+      "poses": ["ciel"], "ecrans": ["noir"], "palette": [-1], "motif": 8,
+      "strobo": "aucun", "brume": 1.2, "vitesse": 0.3 },
+
+    { "nom": "Final", "debut": 192.1, "fin": 211.0, "intensite": 1.0, "couches": "ABCDE",
+      "poses": ["parallele", "x", "eventail", "v", "large", "converge", "croix_ciel", "bas"], "ecrans": ["pulse", "tunnel", "damier", "arc", "spectre"],
+      "palette": [], "arc_en_ciel": true, "motif": 1, "strobo": "accent", "strobo_fin_phrase": true, "brume": 1.0, "vitesse": 1.3, "flash_phrase": true },
+
+    { "nom": "Derniere ligne droite", "debut": 211.0, "fin": 217.8, "intensite": 1.0, "couches": "ABCDE",
+      "poses": ["converge", "x", "large", "croix_ciel"], "ecrans": ["tunnel", "pulse"],
+      "palette": [], "arc_en_ciel": true, "motif": 1, "strobo": "accent", "brume": 1.0, "vitesse": 1.5 },
+
+    { "nom": "Fin", "debut": 217.8, "fin": 222.0, "intensite": 0.0, "couches": "",
+      "poses": ["ciel"], "ecrans": ["noir"], "palette": [-1], "motif": 8,
+      "strobo": "aucun", "brume": 1.0, "vitesse": 0.3 }
+  ],
+
+  "_cues": "types : flash (eclair blanc), co2 (jets de fumee), etincelles (fontaines), confettis, salve (lasers au maximum + strobo pendant 'duree').",
+  "cues": [
+    { "t": 13.89,  "type": "co2" },
+    { "t": 48.18,  "type": "co2" },
+    { "t": 75.6,   "type": "co2" },
+    { "t": 89.3,   "type": "salve", "duree": 1.0 },
+    { "t": 96.16,  "type": "flash", "duree": 0.9 },
+    { "t": 96.16,  "type": "co2" },
+    { "t": 96.16,  "type": "etincelles" },
+    { "t": 96.16,  "type": "confettis" },
+    { "t": 118.4,  "type": "flash", "duree": 0.5 },
+    { "t": 123.6,  "type": "flash", "duree": 0.5 },
+    { "t": 123.6,  "type": "co2" },
+    { "t": 144.1,  "type": "flash", "duree": 0.8 },
+    { "t": 144.1,  "type": "co2" },
+    { "t": 144.1,  "type": "etincelles" },
+    { "t": 168.1,  "type": "flash", "duree": 0.7 },
+    { "t": 168.1,  "type": "co2" },
+    { "t": 168.1,  "type": "etincelles" },
+    { "t": 187.0,  "type": "salve", "duree": 1.6 },
+    { "t": 192.1,  "type": "flash", "duree": 1.0 },
+    { "t": 192.1,  "type": "co2" },
+    { "t": 192.1,  "type": "etincelles" },
+    { "t": 192.1,  "type": "confettis" },
+    { "t": 205.8,  "type": "co2" },
+    { "t": 205.8,  "type": "etincelles" },
+    { "t": 211.0,  "type": "salve", "duree": 1.7 },
+    { "t": 217.8,  "type": "flash", "duree": 1.2 },
+    { "t": 217.8,  "type": "etincelles" },
+    { "t": 217.8,  "type": "confettis" },
+    { "t": 217.8,  "type": "co2" }
+  ]
+}
