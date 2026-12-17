@@ -1,0 +1,3 @@
+﻿Depose ici ton son du bouton JOUER, nomme exactement : jouer.mp3 (ou jouer.wav).
+Si ce fichier existe, il remplace le son synthetise.
+Note la source et la licence du son dans CREDITS (voir le README du launcher).

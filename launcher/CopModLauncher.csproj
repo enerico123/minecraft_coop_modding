@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Cop-Mod-Launcher</AssemblyName>
+    <RootNamespace>CopModLauncher</RootNamespace>
+    <ApplicationIcon>Assets\icone.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Authors>Cop-Mod</Authors>
+    <Product>Cop-Mod Launcher</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Polices libres (licence OFL, voir Assets/Fonts/OFL-Rajdhani.txt) et images : integrees a l'exe -->
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\icone.ico" />
+    <Resource Include="Assets\fond.png" />
+    <!-- Sons : fichiers a cote de l'exe (jouer.mp3 / jouer.wav optionnel) -->
+    <Content Include="Assets\Sounds\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

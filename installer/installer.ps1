@@ -9,7 +9,9 @@ param(
     [string]$GitHubEmail = '',
     [string]$ModName = '',
     [string]$DesktopDir = '',   # tests : où créer le raccourci
-    [switch]$NoSideEffects      # tests : ni extensions ni ouverture de VS Code
+    [switch]$NoSideEffects,     # tests : ni extensions ni ouverture de VS Code
+    [string]$LauncherZip = '',  # tests : installe le launcher depuis ce zip local au lieu de la dernière Release
+    [string]$LauncherDir = ''   # tests : dossier d'installation du launcher
 )
 
 # ─────────────────────────────── À REMPLIR ───────────────────────────────
@@ -24,6 +26,9 @@ $Config = @{
     MinecraftVersion = '1.21.1'
     NeoForgeVersion  = '21.1.268'
     PackUrl          = 'https://raw.githubusercontent.com/enerico123/minecraft_coop_modding/main/pack.toml'
+    LauncherReleasesApi = 'https://api.github.com/repos/enerico123/minecraft_coop_modding/releases?per_page=30'
+    LauncherDir      = if ($LauncherDir) { $LauncherDir } else { Join-Path $env:LOCALAPPDATA 'Programs\Cop-Mod-Launcher' }
+    LauncherZip      = $LauncherZip
     BootstrapUrl     = 'https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest/download/packwiz-installer-bootstrap.jar'
     PrismReleaseApi  = 'https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest'
     MinFreeGB        = 4
@@ -52,7 +57,7 @@ $StepNames = @(
     'Fermeture de Prism'
     'Instance « Cop-Mod »'
     'Mise à jour automatique des mods'
-    'Serveur dans la liste multijoueur'
+    'Serveur et Cop-Mod Launcher'
 )
 $DevStepNames = @('Git', 'Java 21 (JDK)', 'Go', 'packwiz', 'VS Code', 'Identité Git', 'Récupération du projet', 'Ta branche',
     'Instance de test « Cop-Mod - TEST »', 'Extensions VS Code', 'Première compilation (long)', 'Raccourci sur le Bureau',
@@ -808,6 +813,70 @@ $Worker = {
         Write-Log 'VS Code ouvert sur le projet.'
     }
 
+    # ── Cop-Mod Launcher : dernière Release publiée (zip portable), raccourci sur le Bureau ──
+    function Install-Launcher {
+        $dir = $Config.LauncherDir
+        $zip = Join-Path $env:TEMP 'Cop-Mod-Launcher.zip'
+        if ($Config.LauncherZip) {
+            Write-Log "Launcher : installation depuis $($Config.LauncherZip) (test)."
+            Copy-Item -LiteralPath $Config.LauncherZip -Destination $zip -Force
+            $tag = 'local'
+        } else {
+            $releases = Invoke-RestMethod -Uri $Config.LauncherReleasesApi -Headers $UserAgent -TimeoutSec 60
+            $release = @($releases) | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^launcher-v\d+\.\d+\.\d+$' } | Select-Object -First 1
+            if (-not $release) { throw 'aucune version du launcher publiée pour le moment' }
+            $asset = $release.assets | Where-Object { $_.name -match '^Cop-Mod-Launcher-.+\.zip$' } | Select-Object -First 1
+            if (-not $asset) { throw "la version $($release.tag_name) n'a pas de fichier zip" }
+            $sha = ''
+            if ($asset.digest) { $sha = $asset.digest -replace '^sha256:', '' }
+            else {
+                $shaAsset = $release.assets | Where-Object { $_.name -eq "$($asset.name).sha256" } | Select-Object -First 1
+                if ($shaAsset) {
+                    $text = (Invoke-WebRequest -Uri $shaAsset.browser_download_url -UseBasicParsing -Headers $UserAgent -TimeoutSec 60).Content
+                    if ($text -is [byte[]]) { $text = [Text.Encoding]::UTF8.GetString($text) }
+                    if ($text -match '[0-9a-fA-F]{64}') { $sha = $Matches[0] }
+                }
+            }
+            if (-not $sha) { throw 'empreinte de sécurité absente : installation refusée' }
+            Get-Download $asset.browser_download_url $zip $sha
+            $tag = $release.tag_name -replace '^launcher-', ''
+        }
+
+        # Si le launcher est ouvert, il faut le fermer pour remplacer ses fichiers.
+        $isRunning = { Get-Process 'Cop-Mod-Launcher' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } }
+        if (& $isRunning) {
+            Set-Step 5 'run' 'ferme le Cop-Mod Launcher pour continuer !'
+            Write-Log 'En attente de la fermeture du Cop-Mod Launcher...'
+            while (& $isRunning) { Start-Sleep -Seconds 1 }
+        }
+
+        # Extraction à côté, puis échange : jamais un dossier à moitié remplacé.
+        $new = "$dir.nouveau"; $old = "$dir.ancien"
+        foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+        Expand-Archive -LiteralPath $zip -DestinationPath $new -Force
+        if (-not (Test-Path -LiteralPath (Join-Path $new 'Cop-Mod-Launcher.exe'))) {
+            Remove-Item -LiteralPath $new -Recurse -Force
+            throw 'le zip ne contient pas Cop-Mod-Launcher.exe'
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path $dir) | Out-Null
+        if (Test-Path -LiteralPath $dir) { Move-Item -LiteralPath $dir -Destination $old }
+        try { Move-Item -LiteralPath $new -Destination $dir }
+        catch { if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $dir }; throw }
+        Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $zip -ErrorAction SilentlyContinue
+
+        $exe = Join-Path $dir 'Cop-Mod-Launcher.exe'
+        $desktop = if ($Config.DesktopDir) { $Config.DesktopDir } else { [Environment]::GetFolderPath('Desktop') }
+        New-Item -ItemType Directory -Force -Path $desktop | Out-Null
+        $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desktop 'Cop-Mod Launcher.lnk'))
+        $shortcut.TargetPath = $exe
+        $shortcut.WorkingDirectory = $dir
+        $shortcut.IconLocation = "$exe,0"
+        $shortcut.Description = 'Cop-Mod Launcher'
+        $shortcut.Save()
+        Write-Log "Launcher $tag installé : $exe (raccourci « Cop-Mod Launcher » sur le Bureau)."
+        return @{ Exe = $exe; Tag = $tag }
+    }
     # ── Déroulement ──
     $script:current = 0
     try {
@@ -858,13 +927,25 @@ $Worker = {
         Set-Step 4 'ok' 'les mods se mettront à jour à chaque lancement'
 
         $script:current = 5; Set-Step 5 'run'
+        $notes = @(); $problem = $false
         if ($Config.ServerAddress) {
             Set-ServerList $minecraft
-            Set-Step 5 'ok' 'ajouté'
+            $notes += 'serveur ajouté'
         } else {
             Write-Log 'Adresse du serveur non renseignée dans le script : étape ignorée.'
-            Set-Step 5 'warn' 'adresse non renseignée'
+            $notes += 'adresse du serveur non renseignée'; $problem = $true
         }
+        # Le launcher est un plus : s'il n'est pas disponible, le reste de l'installation continue (Prism seul fonctionne).
+        try {
+            Set-Step 5 'run' 'installation du launcher...'
+            $launcher = Install-Launcher
+            $Sync.LauncherExe = $launcher.Exe
+            $notes += "launcher $($launcher.Tag) installé"
+        } catch {
+            Write-Log "Launcher non installé : $($_.Exception.Message)"
+            $notes += "launcher indisponible ($($_.Exception.Message))"; $problem = $true
+        }
+        Set-Step 5 $(if ($problem) { 'warn' } else { 'ok' }) ($notes -join ', ')
 
         if ($Config.Dev) {
             $git = Install-DevTools
@@ -890,7 +971,7 @@ $Worker = {
     }
 }
 
-$Sync = [hashtable]::Synchronized(@{ Queue = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); PrismExe = '' })
+$Sync = [hashtable]::Synchronized(@{ Queue = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); PrismExe = ''; LauncherExe = '' })
 
 if ($Headless) {
     if ($Dev) {
@@ -1221,11 +1302,20 @@ $Ui.ButtonStartDev.Add_Click({
 $Ui.ButtonRetry.Add_Click({ Start-Install })
 $Ui.ButtonLog.Add_Click({ if (Test-Path -LiteralPath $Config.LogFile) { Start-Process notepad.exe "`"$($Config.LogFile)`"" } })
 $Ui.ButtonNext.Add_Click({
-    $todo = @(
-        'Dans Prism, en haut à droite : Comptes → Gérer les comptes → Ajouter un compte Microsoft (celui qui a Minecraft Java).'
-        'Demande à Enric de t''ajouter à la whitelist : envoie-lui ton pseudo Minecraft exact.'
-        'Lance l''instance « Cop-Mod » : les mods se téléchargent tout seuls, puis Multijoueur.'
-    )
+    if ($Sync.LauncherExe) {
+        $todo = @(
+            'Ouvre « Cop-Mod Launcher » (raccourci sur le Bureau). En haut à droite, clique sur « Se connecter » : Prism s''ouvre, puis Comptes → Gérer les comptes → Ajouter un compte Microsoft (celui qui a Minecraft Java).'
+            'Demande à Enric de t''ajouter à la whitelist : envoie-lui ton pseudo Minecraft exact.'
+            'Dans le launcher, clique sur JOUER : les mods se téléchargent tout seuls et tu arrives directement sur le serveur.'
+        )
+    } else {
+        $todo = @(
+            'Dans Prism, en haut à droite : Comptes → Gérer les comptes → Ajouter un compte Microsoft (celui qui a Minecraft Java).'
+            'Demande à Enric de t''ajouter à la whitelist : envoie-lui ton pseudo Minecraft exact.'
+            'Lance l''instance « Cop-Mod » : les mods se téléchargent tout seuls, puis Multijoueur.'
+        )
+    }
+    $Ui.ButtonPrism.Content = if ($Sync.LauncherExe) { 'Ouvrir Cop-Mod Launcher' } else { 'Ouvrir Prism Launcher' }
     if (-not $Config.ServerAddress) { $todo += 'Multijoueur → Ajouter un serveur : demande l''adresse à Enric.' }
     if ($Config.Dev) {
         $todo += "Donne ton pseudo GitHub ($($Config.GitHubUser)) à Enric, puis accepte son invitation (mail ou github.com/notifications)."
@@ -1243,7 +1333,11 @@ $Ui.ButtonNext.Add_Click({
     Show-Page 'PageEnd'
 })
 $Ui.ButtonClose.Add_Click({ $Window.Close() })
-$Ui.ButtonPrism.Add_Click({ if ($Sync.PrismExe) { Start-Process -FilePath $Sync.PrismExe }; $Window.Close() })
+$Ui.ButtonPrism.Add_Click({
+    if ($Sync.LauncherExe) { Start-Process -FilePath $Sync.LauncherExe }
+    elseif ($Sync.PrismExe) { Start-Process -FilePath $Sync.PrismExe }
+    $Window.Close()
+})
 $Window.Add_Closing({
     param($window, $closing)
     if ($State.Job) {

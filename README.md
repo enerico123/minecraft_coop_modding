@@ -76,6 +76,16 @@ Au prochain lancement de Minecraft, Prism met à jour tes mods tout seul
 
 L'installeur peut être relancé sans danger : il sert aussi à réparer. Son code est dans `installer/` ; une nouvelle version se publie avec une étiquette `installer-vX.Y`.
 
+#### 🚀 Le Cop-Mod Launcher
+
+L'installeur installe aussi le **Cop-Mod Launcher** (raccourci « Cop-Mod Launcher » sur le Bureau) : un bouton **JOUER** qui met les mods à jour et te met directement sur le serveur, l'état du serveur, les dernières nouveautés et un outil de réparation. Prism Launcher reste installé en arrière-plan (connexion Microsoft, lancement du jeu). Le launcher se met à jour tout seul.
+
+- **Avertissement Windows (SmartScreen)** : le launcher n'est pas encore signé numériquement. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires → Exécuter quand même**. Une signature de code (certificat payant, ou service de signature type Azure Trusted Signing / SignPath pour l'open source) pourra être ajoutée plus tard pour supprimer cet avertissement.
+- **Ne demande jamais ton mot de passe** et ne lit aucun jeton : la connexion Microsoft se fait uniquement dans Prism.
+- **Code** : dossier `launcher/` (C#/.NET 8, WPF). Une nouvelle version se publie avec une étiquette `launcher-vX.Y.Z` posée sur `main` : l'Action `launcher-release.yml` compile et publie le zip.
+- **Tester sur un Windows propre** : active « Bac à sable Windows » (Windows Sandbox), ouvre-le, copie-y `Installer-Coop-Modding.bat` et `installer.ps1`, lance l'installeur et vérifie le raccourci du Bureau.
+- **Crédits** : police Rajdhani (Indian Type Foundry), licence SIL OFL 1.1, texte dans `launcher/Assets/Fonts/OFL-Rajdhani.txt`. Images et sons du launcher créés pour le projet.
+
 Tu préfères tout faire à la main ? Suis les étapes ci-dessous.
 
 ### 1. Prérequis
