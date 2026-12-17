@@ -855,9 +855,10 @@ $Worker = {
             while (& $isRunning) { Start-Sleep -Seconds 1 }
         }
 
-        # Extraction à côté, puis échange : jamais un dossier à moitié remplacé.
-        $new = "$dir.nouveau"; $old = "$dir.ancien"
-        foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
+        # Extraction à côté, puis copie par-dessus : ça marche même si un programme (Explorateur, .msi...)
+        # a le dossier ouvert, ce qui empêcherait de le renommer.
+        $new = "$dir.nouveau"
+        if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
         # .NET plutôt que Expand-Archive : le module Archive de PowerShell manque sur certains Windows (ex. Windows Sandbox).
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, $new)
@@ -865,12 +866,11 @@ $Worker = {
             Remove-Item -LiteralPath $new -Recurse -Force
             throw 'le zip ne contient pas Cop-Mod-Launcher.exe'
         }
-        New-Item -ItemType Directory -Force -Path (Split-Path $dir) | Out-Null
-        if (Test-Path -LiteralPath $dir) { Move-Item -LiteralPath $dir -Destination $old }
-        try { Move-Item -LiteralPath $new -Destination $dir }
-        catch { if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $dir }; throw }
-        Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue
-        Remove-Item -LiteralPath $zip -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        & robocopy.exe $new $dir /E /R:5 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+        $copyCode = $LASTEXITCODE
+        Remove-Item -LiteralPath $new -Recurse -Force -ErrorAction SilentlyContinue
+        if ($copyCode -ge 8) { throw "copie des fichiers du launcher impossible (code $copyCode) : ferme le launcher puis relance" }        Remove-Item -LiteralPath $zip -ErrorAction SilentlyContinue
 
         $exe = Join-Path $dir 'Cop-Mod-Launcher.exe'
         $desktop = if ($Config.DesktopDir) { $Config.DesktopDir } else { [Environment]::GetFolderPath('Desktop') }
