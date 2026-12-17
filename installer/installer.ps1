@@ -11,7 +11,8 @@ param(
     [string]$DesktopDir = '',   # tests : où créer le raccourci
     [switch]$NoSideEffects,     # tests : ni extensions ni ouverture de VS Code
     [string]$LauncherZip = '',  # tests : installe le launcher depuis ce zip local au lieu de la dernière Release
-    [string]$LauncherDir = ''   # tests : dossier d'installation du launcher
+    [string]$LauncherDir = '',  # dossier d'installation du launcher (le .msi le renseigne)
+    [switch]$SkipLauncher       # le .msi a déjà installé le launcher : ne pas le retélécharger
 )
 
 # ─────────────────────────────── À REMPLIR ───────────────────────────────
@@ -27,7 +28,7 @@ $Config = @{
     NeoForgeVersion  = '21.1.268'
     PackUrl          = 'https://raw.githubusercontent.com/enerico123/minecraft_coop_modding/main/pack.toml'
     LauncherReleasesApi = 'https://api.github.com/repos/enerico123/minecraft_coop_modding/releases?per_page=30'
-    LauncherDir      = if ($LauncherDir) { $LauncherDir } else { Join-Path $env:LOCALAPPDATA 'Programs\Cop-Mod-Launcher' }
+    LauncherDir      = if ($LauncherDir) { [IO.Path]::GetFullPath($LauncherDir).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Programs\Cop-Mod-Launcher' }
     LauncherZip      = $LauncherZip
     BootstrapUrl     = 'https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest/download/packwiz-installer-bootstrap.jar'
     PrismReleaseApi  = 'https://api.github.com/repos/PrismLauncher/PrismLauncher/releases/latest'
@@ -816,6 +817,10 @@ $Worker = {
     # ── Cop-Mod Launcher : dernière Release publiée (zip portable), raccourci sur le Bureau ──
     function Install-Launcher {
         $dir = $Config.LauncherDir
+        if ($SkipLauncher -and (Test-Path -LiteralPath (Join-Path $dir 'Cop-Mod-Launcher.exe'))) {
+            Write-Log 'Launcher déjà installé par le .msi : rien à télécharger.'
+            return @{ Exe = (Join-Path $dir 'Cop-Mod-Launcher.exe'); Tag = 'déjà'; Already = $true }
+        }
         $zip = Join-Path $env:TEMP 'Cop-Mod-Launcher.zip'
         if ($Config.LauncherZip) {
             Write-Log "Launcher : installation depuis $($Config.LauncherZip) (test)."
@@ -942,7 +947,7 @@ $Worker = {
             Set-Step 5 'run' 'installation du launcher...'
             $launcher = Install-Launcher
             $Sync.LauncherExe = $launcher.Exe
-            $notes += "launcher $($launcher.Tag) installé"
+            $notes += if ($launcher.Already) { 'launcher déjà installé' } else { "launcher $($launcher.Tag) installé" }
         } catch {
             Write-Log "Launcher non installé : $($_.Exception.Message)"
             $Sync.LauncherError = $_.Exception.Message

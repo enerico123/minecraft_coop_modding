@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Cop-Mod Launcher : installeur .msi (WiX 5).
+  Installe pour l'utilisateur courant (pas besoin d'être administrateur), dans
+  %LOCALAPPDATA%\Programs\Cop-Mod-Launcher : le même dossier que l'installeur « .bat »,
+  donc la mise à jour automatique du launcher marche pareil.
+  À la fin, une case (cochée) lance l'installeur Cop-Mod pour configurer Prism, l'instance et les mods.
+
+  Fabrication : voir build.ps1.  Variables : Version (ex. 1.0.1) et PublishDir (dossier « dotnet publish »).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="Cop-Mod Launcher"
+           Manufacturer="Cop-Mod"
+           Version="$(Version)"
+           UpgradeCode="6B1D5C0E-4F6A-4B8E-9C53-2A7E1D9F0C48"
+           Language="1036"
+           Scope="perUser"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="Cop-Mod Launcher" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente du Cop-Mod Launcher est déjà installée." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="icone.ico" SourceFile="..\Assets\icone.ico" />
+    <Property Id="ARPPRODUCTICON" Value="icone.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/enerico123/minecraft_coop_modding" />
+
+    <!-- Dossier d'installation (modifiable dans l'assistant) -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Cop-Mod-Launcher">
+          <Directory Id="SetupDir" Name="installeur" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <!-- Tous les fichiers du launcher (dotnet publish) -->
+    <ComponentGroup Id="LauncherFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(PublishDir)\**" />
+    </ComponentGroup>
+
+    <!-- Installeur Cop-Mod (Prism, instance, mods) lancé à la fin -->
+    <ComponentGroup Id="SetupFiles" Directory="SetupDir">
+      <Component>
+        <File Source="..\..\installer\installer.ps1" KeyPath="yes" />
+      </Component>
+      <Component>
+        <File Source="..\..\installer\icone.png" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Raccourcis : menu Démarrer et Bureau -->
+    <Component Id="ShortcutStartMenu" Directory="ProgramMenuFolder">
+      <Shortcut Id="StartMenuShortcut" Name="Cop-Mod Launcher" Description="Cop-Mod Launcher"
+                Target="[INSTALLFOLDER]Cop-Mod-Launcher.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\Cop-Mod\Launcher" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="ShortcutDesktop" Directory="DesktopFolder">
+      <Shortcut Id="DesktopShortcut" Name="Cop-Mod Launcher" Description="Cop-Mod Launcher"
+                Target="[INSTALLFOLDER]Cop-Mod-Launcher.exe" WorkingDirectory="INSTALLFOLDER" />
+      <RegistryValue Root="HKCU" Key="Software\Cop-Mod\Launcher" Name="Desktop" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <!-- À la désinstallation : supprime aussi les fichiers ajoutés depuis par la mise à jour automatique -->
+    <Component Id="CleanInstallFolder" Directory="INSTALLFOLDER">
+      <RegistryValue Root="HKCU" Key="Software\Cop-Mod\Launcher" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+      <util:RemoveFolderEx On="uninstall" Property="SAVED_INSTALLDIR" />
+    </Component>
+    <Property Id="SAVED_INSTALLDIR">
+      <RegistrySearch Id="SavedInstallDir" Root="HKCU" Key="Software\Cop-Mod\Launcher" Name="InstallDir" Type="directory" />
+    </Property>
+
+    <Feature Id="Main" Title="Cop-Mod Launcher" Level="1">
+      <ComponentGroupRef Id="LauncherFiles" />
+      <ComponentGroupRef Id="SetupFiles" />
+      <ComponentRef Id="ShortcutStartMenu" />
+      <ComponentRef Id="ShortcutDesktop" />
+      <ComponentRef Id="CleanInstallFolder" />
+    </Feature>
+
+    <!-- Assistant : accueil, dossier, installation, fin (sans page de licence) -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
+
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="4" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="4" Condition="1" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchSetup" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Configurer Prism et les mods maintenant (recommandé)" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+
+    <!-- Lance l'installeur Cop-Mod (fenêtre graphique) en lui disant que le launcher est déjà là -->
+    <CustomAction Id="LaunchSetup" Directory="SetupDir" Return="asyncNoWait" Impersonate="yes"
+                  ExeCommand="&quot;[SystemFolder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File &quot;[SetupDir]installer.ps1&quot; -SkipLauncher -LauncherDir &quot;[INSTALLFOLDER].&quot;" />
+  </Package>
+</Wix>

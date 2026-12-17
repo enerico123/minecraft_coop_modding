@@ -78,6 +78,8 @@ L'installeur peut être relancé sans danger : il sert aussi à réparer. Son co
 
 #### 🚀 Le Cop-Mod Launcher
 
+**Autre façon d'installer, avec un assistant classique (Suivant, Suivant, Terminer) :** télécharge **[Cop-Mod-Launcher.msi](https://github.com/enerico123/minecraft_coop_modding/releases/download/launcher-dernier/Cop-Mod-Launcher.msi)** et double-clique dessus (aucun droit administrateur nécessaire). Il installe le launcher (Bureau + menu Démarrer), puis propose de configurer Prism et les mods. Il se désinstalle depuis « Applications » dans les paramètres Windows.
+
 L'installeur installe aussi le **Cop-Mod Launcher** (raccourci « Cop-Mod Launcher » sur le Bureau) : un bouton **JOUER** qui met les mods à jour et te met directement sur le serveur, l'état du serveur, les dernières nouveautés et un outil de réparation. Prism Launcher reste installé en arrière-plan (connexion Microsoft, lancement du jeu). Le launcher se met à jour tout seul.
 
 - **Avertissement Windows (SmartScreen)** : le launcher n'est pas encore signé numériquement. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires → Exécuter quand même**. Une signature de code (certificat payant, ou service de signature type Azure Trusted Signing / SignPath pour l'open source) pourra être ajoutée plus tard pour supprimer cet avertissement.
