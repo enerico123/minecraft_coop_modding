@@ -62,6 +62,18 @@ jobs:
           "$hash  $zip" | Out-File -FilePath "$zip.sha256" -Encoding ascii
           Write-Host "$zip  SHA-256 : $hash"
 
+      - name: Fabriquer l'installeur .msi
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix extension add -g WixToolset.Util.wixext/5.0.2
+          wix build launcher/installer-msi/Package.wxs -arch x64 -culture fr-FR `
+            -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
+            -d Version=${{ steps.version.outputs.number }} -d PublishDir=$PWD/publish `
+            -o Cop-Mod-Launcher-${{ steps.version.outputs.number }}.msi
+          if (-not (Test-Path Cop-Mod-Launcher-${{ steps.version.outputs.number }}.msi)) { Write-Error "Le .msi n'a pas été créé."; exit 1 }
+
       - name: Publier la Release
         shell: pwsh
         env:
@@ -73,9 +85,23 @@ jobs:
 
           **Joueurs** : le launcher s'installe et se met à jour tout seul via l'installeur Cop-Mod. Rien à télécharger ici.
 
+          **Installation avec assistant** : télécharge **Cop-Mod-Launcher-.msi** et double-clique dessus (aucun droit administrateur nécessaire).
+
           Version portable : télécharge **Cop-Mod-Launcher-$v.zip**, extrais-le, puis lance **Cop-Mod-Launcher.exe**. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires** puis **Exécuter quand même** (le launcher n'est pas encore signé).
 
           L'empreinte SHA-256 du zip est dans **Cop-Mod-Launcher-$v.zip.sha256**.
           "@
-          gh release create $env:GITHUB_REF_NAME "Cop-Mod-Launcher-$v.zip" "Cop-Mod-Launcher-$v.zip.sha256" `
+          gh release create $env:GITHUB_REF_NAME "Cop-Mod-Launcher-$v.zip" "Cop-Mod-Launcher-$v.zip.sha256" "Cop-Mod-Launcher-$v.msi" `
             --title "Cop-Mod Launcher $v" --notes $notes --latest=false
+
+          # Adresse stable pour le README : toujours le dernier .msi, sans numéro de version dans le lien.
+          # (L'étiquette « launcher-dernier » ne commence pas par launcher-v : elle ne déclenche rien
+          # et le launcher l'ignore pour ses mises à jour.)
+          gh release view launcher-dernier *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create launcher-dernier --target $env:GITHUB_SHA --latest=false `
+              --title "Cop-Mod Launcher : dernier .msi" `
+              --notes "Ce lien contient toujours le dernier Cop-Mod-Launcher.msi. Il est mis à jour automatiquement."
+          }
+          Copy-Item "Cop-Mod-Launcher-$v.msi" Cop-Mod-Launcher.msi
+          gh release upload launcher-dernier Cop-Mod-Launcher.msi --clobber
