@@ -853,7 +853,9 @@ $Worker = {
         # Extraction à côté, puis échange : jamais un dossier à moitié remplacé.
         $new = "$dir.nouveau"; $old = "$dir.ancien"
         foreach ($p in $new, $old) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
-        Expand-Archive -LiteralPath $zip -DestinationPath $new -Force
+        # .NET plutôt que Expand-Archive : le module Archive de PowerShell manque sur certains Windows (ex. Windows Sandbox).
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $new)
         if (-not (Test-Path -LiteralPath (Join-Path $new 'Cop-Mod-Launcher.exe'))) {
             Remove-Item -LiteralPath $new -Recurse -Force
             throw 'le zip ne contient pas Cop-Mod-Launcher.exe'
@@ -943,6 +945,7 @@ $Worker = {
             $notes += "launcher $($launcher.Tag) installé"
         } catch {
             Write-Log "Launcher non installé : $($_.Exception.Message)"
+            $Sync.LauncherError = $_.Exception.Message
             $notes += "launcher indisponible ($($_.Exception.Message))"; $problem = $true
         }
         Set-Step 5 $(if ($problem) { 'warn' } else { 'ok' }) ($notes -join ', ')
@@ -971,7 +974,7 @@ $Worker = {
     }
 }
 
-$Sync = [hashtable]::Synchronized(@{ Queue = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); PrismExe = ''; LauncherExe = '' })
+$Sync = [hashtable]::Synchronized(@{ Queue = [Collections.Queue]::Synchronized((New-Object Collections.Queue)); PrismExe = ''; LauncherExe = ''; LauncherError = '' })
 
 if ($Headless) {
     if ($Dev) {
@@ -1314,6 +1317,9 @@ $Ui.ButtonNext.Add_Click({
             'Demande à Enric de t''ajouter à la whitelist : envoie-lui ton pseudo Minecraft exact.'
             'Lance l''instance « Cop-Mod » : les mods se téléchargent tout seuls, puis Multijoueur.'
         )
+    }
+    if (-not $Sync.LauncherExe -and $Sync.LauncherError) {
+        $todo = @("Le Cop-Mod Launcher n'a pas pu s'installer ($($Sync.LauncherError)). Relance l'installeur pour réessayer : en attendant, tu peux jouer avec Prism.") + $todo
     }
     $Ui.ButtonPrism.Content = if ($Sync.LauncherExe) { 'Ouvrir Cop-Mod Launcher' } else { 'Ouvrir Prism Launcher' }
     if (-not $Config.ServerAddress) { $todo += 'Multijoueur → Ajouter un serveur : demande l''adresse à Enric.' }
