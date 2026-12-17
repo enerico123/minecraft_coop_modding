@@ -68,10 +68,16 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add -g WixToolset.UI.wixext/5.0.2
           wix extension add -g WixToolset.Util.wixext/5.0.2
-          wix build launcher/installer-msi/Package.wxs -arch x64 -culture fr-FR `
+          $root = $PWD.Path
+          # Les chemins du .wxs (images, icône, installeur) sont relatifs au dossier de travail : on se place dedans.
+          Push-Location launcher/installer-msi
+          wix build Package.wxs -arch x64 -culture fr-FR `
             -ext WixToolset.UI.wixext -ext WixToolset.Util.wixext `
-            -d Version=${{ steps.version.outputs.number }} -d PublishDir=$PWD/publish `
-            -o Cop-Mod-Launcher-${{ steps.version.outputs.number }}.msi
+            -d Version=${{ steps.version.outputs.number }} -d PublishDir="$root/publish" `
+            -o "$root/Cop-Mod-Launcher-${{ steps.version.outputs.number }}.msi"
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { Write-Error "wix build a échoué (code $code)."; exit 1 }
           if (-not (Test-Path Cop-Mod-Launcher-${{ steps.version.outputs.number }}.msi)) { Write-Error "Le .msi n'a pas été créé."; exit 1 }
 
       - name: Publier la Release
