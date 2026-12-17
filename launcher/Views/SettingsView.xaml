@@ -1,0 +1,74 @@
+﻿<UserControl x:Class="CopModLauncher.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="40,4,40,26">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Button Style="{StaticResource GhostButton}" Content="←  Retour" HorizontalAlignment="Left"
+                Margin="0,0,0,16" Click="Back_Click" />
+        <TextBlock x:Name="VersionText" Style="{StaticResource Muted}" FontSize="14" HorizontalAlignment="Right"
+                   VerticalAlignment="Center" Margin="0,0,4,16" />
+
+        <Grid Grid.Row="1" VerticalAlignment="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="1*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Jeu ===== -->
+            <Border x:Name="GameCard" Style="{StaticResource Card}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" Foreground="{StaticResource Accent}"
+                                   FontSize="20" VerticalAlignment="Center" Margin="0,3,12,0" />
+                        <TextBlock Text="Paramètres" Style="{StaticResource Title}" FontSize="26" />
+                    </StackPanel>
+
+                    <DockPanel>
+                        <TextBlock x:Name="RamValue" DockPanel.Dock="Right" Style="{StaticResource Base}" FontWeight="Bold"
+                                   Foreground="{StaticResource Accent}" FontSize="19" />
+                        <TextBlock Text="Mémoire (RAM) du jeu" Style="{StaticResource Base}" />
+                    </DockPanel>
+                    <Slider x:Name="RamSlider" Style="{StaticResource RamSlider}" Margin="0,8,0,2"
+                            TickFrequency="512" IsSnapToTickEnabled="True" ValueChanged="Ram_ValueChanged" />
+                    <TextBlock x:Name="RamHint" Style="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"
+                               Text="Entre 4 et 8 Go convient à la plupart des PC." />
+
+                    <CheckBox x:Name="AutoJoin" Style="{StaticResource ToggleSwitch}" Content="Rejoindre automatiquement le serveur"
+                              Margin="0,6" Click="Toggle_Click" />
+                    <CheckBox x:Name="MinimizeGame" Style="{StaticResource ToggleSwitch}" Content="Réduire le launcher pendant le jeu"
+                              Margin="0,6" Click="Toggle_Click" />
+                    <CheckBox x:Name="PlaySound" Style="{StaticResource ToggleSwitch}" Content="Son du bouton JOUER"
+                              Margin="0,6,0,0" Click="Toggle_Click" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Column="2">
+                <!-- ===== Serveur ===== -->
+                <Border x:Name="ServerCardS" Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Adresse du serveur" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                        <TextBox x:Name="ServerBox" Style="{StaticResource Field}" LostFocus="Server_LostFocus" KeyDown="Field_KeyDown" />
+                        <TextBlock Text="Exemple : 12.34.56.78 ou mc.exemple.fr:25565" Style="{StaticResource Muted}" FontSize="13" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== Mode développeur ===== -->
+                <Border x:Name="RepoCard" Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Dossier du projet" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Mode développeur seulement" Style="{StaticResource Muted}" FontSize="13" Margin="0,0,0,10" />
+                        <TextBox x:Name="RepoBox" Style="{StaticResource Field}" LostFocus="Repo_LostFocus" KeyDown="Field_KeyDown" />
+                        <Button Style="{StaticResource GhostButton}" Content="Parcourir…" HorizontalAlignment="Left"
+                                Margin="0,10,0,0" Click="Browse_Click" />
+                        <TextBlock x:Name="RepoHint" Style="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

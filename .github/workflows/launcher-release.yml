@@ -1,0 +1,81 @@
+name: Publier le launcher
+
+# Ne tourne que sur les étiquettes launcher-vX.Y.Z (ex. launcher-v1.0.0).
+# Ne déploie rien sur le serveur et ne touche pas au pack de mods.
+on:
+  push:
+    tags: ['launcher-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Compiler et créer la Release
+    runs-on: windows-latest
+    steps:
+      - name: Récupérer le repo (historique complet)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lire la version dans l'étiquette
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^launcher-v(\d+\.\d+\.\d+)$') {
+            Write-Error "L'étiquette '$tag' n'est pas de la forme launcher-vX.Y.Z (ex. launcher-v1.0.0)."
+            exit 1
+          }
+          "number=$($Matches[1])" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Version du launcher : $($Matches[1])"
+
+      - name: Vérifier que l'étiquette est sur main
+        shell: pwsh
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Cette étiquette n'est pas sur main : fais d'abord merger la Pull Request, puis crée l'étiquette sur main."
+            exit 1
+          }
+
+      - name: Installer .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compiler le launcher (autonome, .NET inclus)
+        shell: pwsh
+        run: |
+          dotnet publish launcher/CopModLauncher.csproj -c Release -r win-x64 --self-contained true `
+            -p:Version=${{ steps.version.outputs.number }} -p:DebugType=none -p:DebugSymbols=false -o publish
+          if (-not (Test-Path publish/Cop-Mod-Launcher.exe)) { Write-Error "Cop-Mod-Launcher.exe est absent après la compilation."; exit 1 }
+
+      - name: Préparer le zip et son empreinte
+        shell: pwsh
+        run: |
+          $zip = "Cop-Mod-Launcher-${{ steps.version.outputs.number }}.zip"
+          Compress-Archive -Path publish/* -DestinationPath $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -FilePath "$zip.sha256" -Encoding ascii
+          Write-Host "$zip  SHA-256 : $hash"
+
+      - name: Publier la Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.number }}"
+          $notes = @"
+          Cop-Mod Launcher $v.
+
+          **Joueurs** : le launcher s'installe et se met à jour tout seul via l'installeur Cop-Mod. Rien à télécharger ici.
+
+          Version portable : télécharge **Cop-Mod-Launcher-$v.zip**, extrais-le, puis lance **Cop-Mod-Launcher.exe**. Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires** puis **Exécuter quand même** (le launcher n'est pas encore signé).
+
+          L'empreinte SHA-256 du zip est dans **Cop-Mod-Launcher-$v.zip.sha256**.
+          "@
+          gh release create $env:GITHUB_REF_NAME "Cop-Mod-Launcher-$v.zip" "Cop-Mod-Launcher-$v.zip.sha256" `
+            --title "Cop-Mod Launcher $v" --notes $notes --latest=false

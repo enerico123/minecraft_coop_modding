@@ -12,3 +12,6 @@ kubejs/*_scripts/jsconfig.json
 kubejs/package.json
 .probe
 CLAUDE.md
+
+launcher/
+launcher_temp/
