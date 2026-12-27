@@ -1,0 +1,13 @@
+name = "Mekanism"
+filename = "Mekanism-1.21.1-10.7.20.86.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/Ce6I4WUE/versions/FySlQ9qE/Mekanism-1.21.1-10.7.20.86.jar"
+hash-format = "sha512"
+hash = "713b88099d6bf6cf2c0c6d49a13583b0cb4519b43ccb2d7df448e14029ea3e1e06731402e3e3cc7b383c8566fbee8b4bfaae2b8cb0c59c458f414f191a8cb143"
+
+[update]
+[update.modrinth]
+mod-id = "Ce6I4WUE"
+version = "FySlQ9qE"
