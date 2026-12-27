@@ -30,7 +30,7 @@ hash = "4cca06f4323864dba73fbb5440b409c5592975fa5c16d4d909a0eb04f7aaaa4d"
 
 [[files]]
 file = "kubejs/server_scripts/couscous_terreau/couscous_terreau.js"
-hash = "b523b39f14def624c3ee8d9548f2171bbb6e861eeedc50977f389bd99c272db7"
+hash = "35cb5ad43b3692f54d5df576b949a574935b93a04d70f32c8932ead51795649a"
 
 [[files]]
 file = "kubejs/server_scripts/enerico_bienvenue/bienvenue.js"
@@ -88,6 +88,10 @@ hash = "f4149b2c8e4e8724c5cd77bd13a2148ac9b508a41e419dacb986eae28fecf003"
 [[files]]
 file = "mods/enerico_relance-0.1.0.jar"
 hash = "79e10f72f8b830aca65fd2d19370140bbb6adf2b8d23f213113e1cfb78f460c6"
+
+[[files]]
+file = "mods/enerico_vision_nocturne-0.1.0.jar"
+hash = "7b9914afe3388811bd9cd221e1327afe19a91c805f6ab82c3cd51356087d8f35"
 
 [[files]]
 file = "mods/jei.pw.toml"
