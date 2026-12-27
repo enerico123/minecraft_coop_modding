@@ -5,7 +5,7 @@ side = "both"
 [download]
 url = "https://cdn.modrinth.com/data/Ce6I4WUE/versions/FySlQ9qE/Mekanism-1.21.1-10.7.20.86.jar"
 hash-format = "sha512"
-hash = "4915a551149f3815100a8f0791138f2e8843052d3d6fc0b2cada7351f3f87d920b42c5745bfaa4b51b69ec4d26c5b45b27d4fe26222c117ff6bf1b0a89fb7588"
+hash = "713b88099d6bf6cf2c0c6d49a13583b0cb4519b43ccb2d7df448e14029ea3e1e06731402e3e3cc7b383c8566fbee8b4bfaae2b8cb0c59c458f414f191a8cb143"
 
 [update]
 [update.modrinth]
