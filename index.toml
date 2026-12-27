@@ -104,8 +104,9 @@ file = "mods/mateo_miguel-0.1.0.jar"
 hash = "63fefd843805cea6e45007dde40501b6afbdd65e51bc637cf81a2b4c03e79c79"
 
 [[files]]
-file = "mods/mekanism.toml"
+file = "mods/mekanism.pw.toml"
 hash = "f37d6a067941e61082e75e02bacea34cf03e81f6ccfe8be4274307081db49e44"
+metafile = true
 
 [[files]]
 file = "mods/mezzconfig.pw.toml"
