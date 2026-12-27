@@ -66,6 +66,10 @@ file = "mods/couscous_skills-1.0.0.jar"
 hash = "7e692e751d19212c2dbfa3f5bda3efd98cb2cd9f43d40899a3396c744e9ffeb3"
 
 [[files]]
+file = "mods/enerico_coffee_shop-0.1.0.jar"
+hash = "e38aba528cb913e27cbfe17c3544fb40949a27d3efce8f2a86b615a42fb059d3"
+
+[[files]]
 file = "mods/enerico_concert-0.1.0.jar"
 hash = "ec1b3bd8c27f29eeee65de543b668ff7f2203d5caf1e4b9d377ffc22df5976f9"
 

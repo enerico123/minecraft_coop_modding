@@ -1,0 +1,20 @@
+{
+  "inhale": {
+    "sounds": [
+      "enerico_coffee_shop:inhale"
+    ],
+    "subtitle": "subtitles.enerico_coffee_shop.inhale"
+  },
+  "exhale": {
+    "sounds": [
+      "enerico_coffee_shop:exhale"
+    ],
+    "subtitle": "subtitles.enerico_coffee_shop.exhale"
+  },
+  "crackle": {
+    "sounds": [
+      "enerico_coffee_shop:crackle"
+    ],
+    "subtitle": "subtitles.enerico_coffee_shop.crackle"
+  }
+}
