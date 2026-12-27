@@ -1,0 +1,26 @@
+{
+  "itemGroup.enerico_coffee_shop": "Coffee Shop",
+
+  "item.enerico_coffee_shop.cigarette": "Cigarette",
+  "item.enerico_coffee_shop.puff": "Puff",
+  "item.enerico_coffee_shop.cigare": "Cigar",
+  "item.enerico_coffee_shop.cigarette_electronique": "E-Cigarette",
+  "item.enerico_coffee_shop.joint": "Joint",
+
+  "tooltip.enerico_coffee_shop.bouffees": "Puffs left: %s / %s",
+  "tooltip.enerico_coffee_shop.utilisation": "Hold right-click to inhale. Release to exhale.",
+
+  "gui.enerico_coffee_shop.titre": "COFFEE SHOP",
+  "gui.enerico_coffee_shop.acheter": "Buy",
+  "gui.enerico_coffee_shop.retour": "Back",
+  "gui.enerico_coffee_shop.argent": "Money: %s $",
+  "gui.enerico_coffee_shop.bouffees": "%s puffs",
+  "gui.enerico_coffee_shop.fumee": "Smoke",
+
+  "message.enerico_coffee_shop.achete": "Bought: %s",
+  "message.enerico_coffee_shop.pas_assez": "You are missing %s $.",
+
+  "subtitles.enerico_coffee_shop.inhale": "Inhale",
+  "subtitles.enerico_coffee_shop.exhale": "Smoke exhaled",
+  "subtitles.enerico_coffee_shop.crackle": "Ember crackles"
+}
